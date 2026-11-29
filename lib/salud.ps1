@@ -28,6 +28,24 @@ function Get-EventosSistema($filtro, $dias, $registro = 'System') {
     return , $eventos
 }
 
+# Instantaneas de $unidad que Windows borro solo desde $desde (evento 33 de volsnap): al crear un punto nuevo,
+# si los puntos pasan de su limite de espacio, borra la instantanea mas vieja. Caso real del 28/11/2026: al
+# crear el punto del paso 10 borro una, y los puntos bajaron de 8,95 a 6,44 GB sin que el paso 15 borrara
+# nada. Devuelve la cantidad, o $null si no se pudo leer el registro.
+function Get-InstantaneasPorLimite($desde, $unidad = 'C:') {
+    $dias = [math]::Max([double]0.001, ((Get-Date) - $desde).TotalDays)
+    $eventos = Get-EventosSistema @{ ProviderName = 'volsnap'; Id = 33 } $dias
+    if ($null -eq $eventos) { return $null }
+    return Select-InstantaneasPorLimite $eventos $unidad
+}
+
+# La unidad va en la segunda propiedad del evento ("C:"); la primera es el dispositivo de la instantanea
+function Select-InstantaneasPorLimite($eventos, $unidad) {
+    return @($eventos | Where-Object {
+        $_.Id -eq 33 -and @($_.Properties).Count -ge 2 -and "$($_.Properties[1].Value)" -eq $unidad
+    }).Count
+}
+
 # Pantallazos azules y apagados sin cerrar bien de los ultimos $dias dias:
 #   1001 de WER-SystemErrorReporting = pantallazo azul (BugCheck)
 #   41 de Kernel-Power = Windows se reinicio sin cerrar bien (tras un pantallazo, un corte de luz,

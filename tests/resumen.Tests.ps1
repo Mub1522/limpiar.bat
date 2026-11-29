@@ -112,3 +112,13 @@ Describe 'Format-Ancho' {
         $t | Should Be 'Microsof... '
     }
 }
+
+Describe 'Get-NotaPuntosLimite' {
+    It 'explica que lo borro Windows (caso del 28/11/2026)' {
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 1 } | Should Match '^Windows borro 1 punto'
+    }
+    It 'nada si no hubo, o si no se pudo leer' {
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 0 } | Should BeNullOrEmpty
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = $null } | Should BeNullOrEmpty
+    }
+}

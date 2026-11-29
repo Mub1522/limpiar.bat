@@ -781,6 +781,7 @@ $imagenesDockerBorradas = @()
 $actualizacionesWsl = @()    # resultado de apt por distribucion WSL (paso 12)
 $libreInicio = (Get-PSDrive C).Free
 $puntosInicio = Get-EspacioPuntos   # para explicar en el resumen si el espacio libre baja
+$inicioLimpieza = Get-Date          # paso 15: instantaneas que Windows borro solo desde aqui
 $maxPuntos = 2         # puntos de restauracion a conservar (se borran los mas viejos)
 $horasTemporales = 24  # en los pasos 1 y 2 solo se borran temporales sin modificar en este tiempo
 $diasVolcados = 7      # paso 7: si hubo un pantallazo azul en estos dias, se conservan los volcados de memoria
@@ -1212,7 +1213,8 @@ $textoBusqueda = if ($nodeModulesViejos.Incompleto) { ' (busqueda cortada por ti
 Log "  $($nodeModulesViejos.Proyectos.Count) node_modules sin usar, $(Format-Tamano ([double]($nodeModulesViejos.Proyectos | Measure-Object Bytes -Sum).Sum))$textoBusqueda" DarkGray
 if ($borrarNuget) {
     $total += Clear-Folders $carpetasNuget
-} elseif ($carpetasNuget) {
+} elseif ($bytesNuget -gt 0) {
+    # Con 0 MB no hay nada que conservar: decirlo confundia (log del 28/11/2026)
     Log "  NuGet conservado ($(Format-Tamano $bytesNuget))" DarkGray
 }
 if ($borrarLogsPm2) {
@@ -1570,6 +1572,14 @@ if ($puntos.Count -gt $maxPuntos) {
 foreach ($p in Get-ComputerRestorePoint -ErrorAction SilentlyContinue) {
     Log "  conservado: $($p.ConvertToDateTime($p.CreationTime).ToString('dd/MM/yyyy HH:mm')) - $($p.Description)" Green
 }
+# Windows tambien borra instantaneas solo, al crear un punto nuevo si los puntos pasan de su limite de espacio
+# (lib\salud.ps1). Sin esto, el resumen mostraba que los puntos bajaron sin que este paso borrara nada.
+$instantaneasPorLimite = Get-InstantaneasPorLimite $inicioLimpieza
+if ($null -eq $instantaneasPorLimite) {
+    Log "  no se pudo leer si Windows borro instantaneas por el limite de espacio (registro System)" DarkYellow
+} elseif ($instantaneasPorLimite -gt 0) {
+    Log "  Windows borro $instantaneasPorLimite instantanea(s) vieja(s) de C: durante la limpieza, por el limite de espacio de los puntos (evento volsnap 33)" DarkGray
+}
 
 # --- Paso 16: aplicaciones desactualizadas (winget) ---
 Start-Paso 16 "Paso 16: aplicaciones desactualizadas (winget)"
@@ -1744,6 +1754,7 @@ Show-Resumen @{
     AppsNoAplican    = $appsNoAplican
     PuntosInicio     = $puntosInicio
     PuntosFin        = $puntosFin
+    InstantaneasPorLimite = $instantaneasPorLimite
     PasosLargos      = $pasosLargos
     DistrosApt       = $distrosApt
     ActualizarWsl    = $actualizarWsl

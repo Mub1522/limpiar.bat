@@ -201,6 +201,14 @@ function Get-TextoPuntos($d) {
     return '{0} -> {1}' -f (Format-Tamano $d.PuntosInicio), (Format-Tamano $d.PuntosFin)
 }
 
+# Si Windows borro instantaneas por el limite de espacio de los puntos (paso 15). Va aunque los puntos cambien
+# menos de 100 MB: se perdio un punto de restauracion viejo y el usuario tiene que saber que no fue la limpieza.
+function Get-NotaPuntosLimite($d) {
+    if (-not ($d.InstantaneasPorLimite -gt 0)) { return $null }
+    # Corto para que entre en el recuadro de la consola (Out-Resumen no parte las lineas)
+    return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.InstantaneasPorLimite
+}
+
 function Get-NotaEspacioBaja($d) {
     if ($d.LibreFin - $d.LibreInicio -gt -100MB) { return $null }
     $causas = @()
@@ -263,6 +271,8 @@ function Show-Resumen($d) {
     Write-Dato 'Espacio libre en C:' ('{0:N1} -> {1:N1} GB ({2}{3:N1} GB)' -f ($d.LibreInicio / 1GB), ($d.LibreFin / 1GB), $signo, $delta)
     $textoPuntos = Get-TextoPuntos $d
     if ($textoPuntos) { Write-Dato 'Puntos de restauracion' $textoPuntos White }
+    $notaPuntos = Get-NotaPuntosLimite $d
+    if ($notaPuntos) { Write-Nota $notaPuntos }
     $notaEspacio = Get-NotaEspacioBaja $d
     if ($notaEspacio) { Write-Nota $notaEspacio Yellow }
     # Cuanto tardo (sin contar las preguntas) y si algun paso que hace siempre lo mismo tardo el triple de lo normal

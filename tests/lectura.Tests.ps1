@@ -416,3 +416,17 @@ Describe 'Select-DispositivosConProblema (paso 17)' {
         Get-TextoProblemaDispositivo 999 | Should Be 'codigo 999'
     }
 }
+
+Describe 'Select-InstantaneasPorLimite (paso 15)' {
+    function Nuevo-Evento($id, $unidad) {
+        [pscustomobject]@{ Id = $id; Properties = @([pscustomobject]@{ Value = '\Device\HarddiskVolumeShadowCopy1' }, [pscustomobject]@{ Value = $unidad }) }
+    }
+    It 'cuenta solo los eventos 33 de la unidad pedida (caso del 28/11/2026: 1 en C:)' {
+        $eventos = @((Nuevo-Evento 33 'C:'), (Nuevo-Evento 33 'D:'), (Nuevo-Evento 25 'C:'))
+        Select-InstantaneasPorLimite $eventos 'C:' | Should Be 1
+    }
+    It 'devuelve 0 sin eventos o si un evento no trae la unidad' {
+        Select-InstantaneasPorLimite @() 'C:' | Should Be 0
+        Select-InstantaneasPorLimite @([pscustomobject]@{ Id = 33; Properties = @() }) 'C:' | Should Be 0
+    }
+}
