@@ -129,4 +129,5 @@ Texto de `~/.claude/CLAUDE.md` (copia del de los otros PCs). Si el usuario aprue
 
 - **Español.** Responder y escribir en español, salvo que el proyecto diga otra cosa (visto en varios proyectos).
 - **Todo visual.** Al explicar, comparar o reportar, usar tablas, diagramas, árboles de archivos o widgets visuales, y mostrar vistas previas en vez de describirlas. Texto corto y escaneable. Porque entiende y revisa más rápido lo que ve que párrafos largos (lo pidió el 2026-11-26).
+- **Claude, coautor de sus commits.** Todo commit que haga Claude, en cualquier proyecto, termina con la línea de coautor, separada por una línea en blanco: `Co-Authored-By: Claude <modelo> <noreply@anthropic.com>` (si el sistema da una línea exacta, usar esa). Porque quiere que el historial muestre qué hizo Claude (lo pidió el 2026-11-29).
 ```
