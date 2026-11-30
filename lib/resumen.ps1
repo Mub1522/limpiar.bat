@@ -148,7 +148,9 @@ function Write-Lista($nombres) {
     $nombres = @($nombres)
     for ($i = 0; $i -lt $nombres.Count; $i += 2) {
         $fila = '    - ' + (Format-Ancho $nombres[$i] 28)
-        if ($i + 1 -lt $nombres.Count) { $fila += '  - ' + $nombres[$i + 1] }
+        # La segunda columna tambien se recorta: un nombre largo (GoogleChromeAutoLaunch_<hash>, 55 caracteres,
+        # 30/11/2026) pasaba del ancho del recuadro
+        if ($i + 1 -lt $nombres.Count) { $fila += '  - ' + (Format-Ancho $nombres[$i + 1] 28) }
         Out-Resumen $fila.TrimEnd() White
     }
     Add-Html '<div style="padding:6px 0 2px">'

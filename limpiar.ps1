@@ -1023,7 +1023,13 @@ Start-Paso 3 "Paso 3: cache de Windows Update ($wuCache)"
 $servicios = 'wuauserv', 'bits'
 foreach ($s in $servicios) {
     Log "  deteniendo servicio $s..."
-    Stop-Service $s -Force -ErrorAction SilentlyContinue
+    # Igual que al iniciar (abajo): sin -WarningAction escribe "WARNING: Waiting for service ... to stop..."
+    # cada 2 s mientras wuauserv termina lo que estaba haciendo (5 lineas en el log del 30/11/2026).
+    Stop-Service $s -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    $estado = (Get-Service $s -ErrorAction SilentlyContinue).Status
+    if ($estado -and "$estado" -ne 'Stopped') {
+        Log "  servicio $s quedo en estado '$estado': puede que parte de su cache siga en uso" DarkYellow
+    }
 }
 $total += Clear-Folder $wuCache
 foreach ($s in $servicios) {

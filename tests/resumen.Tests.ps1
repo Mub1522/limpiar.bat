@@ -122,3 +122,15 @@ Describe 'Get-NotaPuntosLimite' {
         Get-NotaPuntosLimite @{ InstantaneasPorLimite = $null } | Should BeNullOrEmpty
     }
 }
+
+Describe 'Write-Lista' {
+    Mock Out-Resumen { }
+
+    It 'recorta las dos columnas en la consola, pero no en el correo' {
+        $script:resumenHtml = New-Object Text.StringBuilder
+        $largo = 'GoogleChromeAutoLaunch_0123456789ABCDEF0123456789ABCDEF'
+        Write-Lista @('Docker Desktop', $largo)
+        Assert-MockCalled Out-Resumen -Scope It -Times 1 -ParameterFilter { $texto.Length -le 66 -and $texto -match 'GoogleChromeAuto.*\.\.\.$' }
+        $script:resumenHtml.ToString() | Should Match $largo
+    }
+}
