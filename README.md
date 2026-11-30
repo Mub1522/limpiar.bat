@@ -299,6 +299,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-11-30** - El paso 3 ya no llena el log con "Waiting for service ... to stop" mientras se detiene Windows Update (salian 5 lineas en ingles); si un servicio no se detiene, lo dice. En el resumen, la segunda columna de los programas de inicio tambien se recorta: un nombre largo pasaba del ancho del recuadro.
 - **2026-11-28** - El paso 15 y el resumen dicen si Windows borro un punto de restauracion viejo por su cuenta. Ese dia los puntos bajaron de 8,95 a 6,44 GB sin que el paso 15 borrara nada: al crear el punto de la reparacion, Windows borro el mas viejo porque pasaban de su limite de espacio, y el resumen no lo explicaba. El log ya no dice "NuGet conservado (0 MB)" cuando no hay cache de NuGet.
 - **2026-11-28** - El resumen muestra cuanto ocupaban los puntos de restauracion antes y despues de la limpieza, si cambio 100 MB o mas. Ese dia se liberaron 4,4 GB pero el espacio libre subio 6,6 GB, por un punto viejo que borro el paso 15, y el dato solo estaba en el log.
 - **2026-11-27** - Tras la primera ejecucion en otro equipo:
