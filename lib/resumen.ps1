@@ -31,6 +31,12 @@ function Format-Tamano($bytes) {
     if ($bytes -ge 1000MB) { return '{0:N2} GB' -f ($bytes / 1GB) }
     return '{0:N0} MB' -f ($bytes / 1MB)
 }
+
+# Si un dato de espacio liberado merece una linea en el resumen: desde 1 MB. Con menos salia
+# "Limpieza de Docker 0.00 MB" o "0.09 GB -> 0.09 GB" (log del 01/12/2026), que no dicen nada
+function Test-CambioVisible($bytes) {
+    return ([double]$bytes -ge 1MB)
+}
 # Solo consola (y log). Siempre una linea completa de un solo color: el log de PowerShell 5.1
 # corta la linea cada vez que se usa -NoNewline, asi que no se mezclan colores en una misma linea.
 function Out-Resumen([string]$texto = '', $color = 'Gray') {
@@ -320,10 +326,11 @@ function Show-Resumen($d) {
             Write-Dato 'Tendencia' 'no se esta llenando' Green
         }
     }
-    # Docker: lo que libera queda dentro de su disco virtual; vuelve a Windows al compactar
+    # Docker: lo que libera queda dentro de su disco virtual; vuelve a Windows al compactar.
+    # Las lineas sin cambio ("0.00 MB", "0.09 GB -> 0.09 GB") no aportan: el detalle queda en el log
     if ($d.DockerInstalado -and $d.EsAdmin) {
         if ($d.DockerActivo) {
-            Write-Dato 'Limpieza de Docker' ('{0:N2} MB' -f ($d.DockerLiberado / 1MB)) Green
+            if (Test-CambioVisible $d.DockerLiberado) { Write-Dato 'Limpieza de Docker' ('{0:N2} MB' -f ($d.DockerLiberado / 1MB)) Green }
             if ($d.DockerImagenes) { Write-Nota ('Imagenes de Docker borradas: ' + (@($d.DockerImagenes).Nombre -join ', ')) }
         } else {
             Write-Dato 'Limpieza de Docker' 'no estaba en marcha' DarkGray
@@ -332,11 +339,11 @@ function Show-Resumen($d) {
     # apt-get clean en WSL (paso 12): tambien queda dentro del disco virtual de cada distro
     if ($d.ActualizacionesWsl) {
         $cacheApt = (@($d.ActualizacionesWsl) | Measure-Object CacheBytes -Sum).Sum
-        Write-Dato 'Cache de apt en WSL' ('{0:N2} MB' -f ($cacheApt / 1MB)) Green
+        if (Test-CambioVisible $cacheApt) { Write-Dato 'Cache de apt en WSL' ('{0:N2} MB' -f ($cacheApt / 1MB)) Green }
     }
     foreach ($c in $d.Compactados) {
-        if ($c.Ok) { Write-Dato "Disco virtual $($c.Nombre)" ('{0:N2} GB -> {1:N2} GB' -f ($c.Antes / 1GB), ($c.Despues / 1GB)) Green }
-        else { Write-Dato "Disco virtual $($c.Nombre)" 'no se pudo compactar (ver log)' Red }
+        if (-not $c.Ok) { Write-Dato "Disco virtual $($c.Nombre)" 'no se pudo compactar (ver log)' Red }
+        elseif (Test-CambioVisible ($c.Antes - $c.Despues)) { Write-Dato "Disco virtual $($c.Nombre)" ('{0:N2} GB -> {1:N2} GB' -f ($c.Antes / 1GB), ($c.Despues / 1GB)) Green }
     }
     # Espacio que el script no libera pero conviene conocer (solo informa)
     # node_modules viejos: solo desde 200 MB en total (menos no vale la pena; la lista siempre queda en el log)
@@ -616,6 +623,10 @@ function Show-Resumen($d) {
             if ($r.Retenidos -gt 0) {
                 # Normalmente actualizaciones escalonadas de Ubuntu: llegan solas en otra ejecucion
                 Write-Nota ("{0}: {1} paquete(s) retenido(s) por apt; suelen actualizarse en una proxima ejecucion" -f $r.Nombre, $r.Retenidos)
+            }
+            if ($r.ReposSinRespuesta) {
+                # apt sigue con la lista vieja de ese repositorio: sus paquetes quedaron sin revisar
+                Write-Nota ("{0}: no respondio {1}; sus paquetes no se revisaron (se reintenta en la proxima ejecucion)" -f $r.Nombre, (@($r.ReposSinRespuesta) -join ', ')) Yellow
             }
         }
     }

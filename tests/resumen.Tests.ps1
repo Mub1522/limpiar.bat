@@ -70,6 +70,19 @@ Describe 'Format-Duracion' {
     }
 }
 
+Describe 'Test-CambioVisible' {
+    It 'oculta lo que no llega a 1 MB (caso del 01/12/2026: "0.00 MB" y "0.09 GB -> 0.09 GB")' {
+        Test-CambioVisible 0 | Should Be $false
+        Test-CambioVisible 500KB | Should Be $false
+        Test-CambioVisible $null | Should Be $false
+    }
+
+    It 'muestra desde 1 MB' {
+        Test-CambioVisible 1MB | Should Be $true
+        Test-CambioVisible 38MB | Should Be $true
+    }
+}
+
 Describe 'Get-TextoPuntos' {
     It 'muestra el cambio cuando bajan (caso del 28/11/2026: el paso 15 borro un punto viejo)' {
         Get-TextoPuntos @{ PuntosInicio = 5.07GB; PuntosFin = 2.07GB } | Should Match '^5[.,]07 GB -> 2[.,]07 GB$'

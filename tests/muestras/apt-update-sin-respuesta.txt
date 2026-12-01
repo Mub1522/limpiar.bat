@@ -1,0 +1,12 @@
+Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease
+Err:2 https://ppa.launchpadcontent.net/ejemplo/herramientas/ubuntu jammy InRelease
+  Could not connect to ppa.launchpadcontent.net:443 (192.0.2.10), connection timed out
+Err:3 https://descargas.ejemplo.com/linux/ubuntu jammy InRelease
+  Temporary failure resolving 'descargas.ejemplo.com'
+Err:4 https://descargas.ejemplo.com/linux/ubuntu jammy-updates InRelease
+  Temporary failure resolving 'descargas.ejemplo.com'
+Reading package lists...
+W: Failed to fetch https://ppa.launchpadcontent.net/ejemplo/herramientas/ubuntu/dists/jammy/InRelease  Could not connect to ppa.launchpadcontent.net:443 (192.0.2.10), connection timed out
+W: Failed to fetch https://descargas.ejemplo.com/linux/ubuntu/dists/jammy/InRelease  Temporary failure resolving 'descargas.ejemplo.com'
+W: Failed to fetch https://descargas.ejemplo.com/linux/ubuntu/dists/jammy-updates/InRelease  Temporary failure resolving 'descargas.ejemplo.com'
+W: Some index files failed to download. They have been ignored, or old ones used instead.
