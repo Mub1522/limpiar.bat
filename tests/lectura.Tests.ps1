@@ -104,6 +104,20 @@ Describe 'ConvertFrom-SimulacionApt (paso 12)' {
     }
 }
 
+Describe 'ConvertFrom-ReposFallidosApt (paso 12)' {
+    It 'nombra cada repositorio que no respondio una sola vez (PPA con su nombre, el resto por servidor)' {
+        $r = @(ConvertFrom-ReposFallidosApt (Get-Muestra 'apt-update-sin-respuesta.txt'))
+        $r.Count | Should Be 2
+        $r[0] | Should Be 'ppa:ejemplo/herramientas'
+        $r[1] | Should Be 'descargas.ejemplo.com'
+    }
+
+    It 'sin fallos no devuelve nada' {
+        $r = @(ConvertFrom-ReposFallidosApt @('Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease', 'Reading package lists...'))
+        $r.Count | Should Be 0
+    }
+}
+
 Describe 'ConvertFrom-TamanoDocker (paso 11)' {
     It 'usa unidades decimales, como Docker' {
         ConvertFrom-TamanoDocker '22.04MB' | Should Be 22040000

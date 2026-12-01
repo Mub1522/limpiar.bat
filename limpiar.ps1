@@ -402,7 +402,7 @@ function Get-CacheApt($distro) {
 # Solo "apt-get upgrade": no instala ni quita paquetes (eso lo hace full-upgrade, que no se usa), y
 # --force-confold conserva siempre los archivos de configuracion que se hayan modificado.
 function Update-PaquetesWsl($distro) {
-    $r = [pscustomobject]@{ Nombre = $distro; Ok = $false; Error = ''; Paquetes = @(); Retenidos = 0; CacheBytes = 0 }
+    $r = [pscustomobject]@{ Nombre = $distro; Ok = $false; Error = ''; Paquetes = @(); Retenidos = 0; CacheBytes = 0; ReposSinRespuesta = @() }
     $esperarBloqueo = @('-o', 'DPkg::Lock::Timeout=120')   # si otro apt esta trabajando, esperar hasta 2 min
 
     Log "  ${distro}: buscando actualizaciones (apt-get update)..."
@@ -413,6 +413,10 @@ function Update-PaquetesWsl($distro) {
     $salida = Invoke-Wsl $distro (@('apt-get', 'update', '-q', '--allow-releaseinfo-change-label') + $esperarBloqueo)
     $codigo = $LASTEXITCODE
     $salida | Where-Object { $_ -match '^(E|W|N): ' } | ForEach-Object { Log "    $_" DarkYellow }
+    # Un repositorio que no responde solo deja un "W:" y apt sigue con la lista vieja: sus paquetes
+    # quedan sin revisar. El 01/12/2026 un PPA no respondio (3,5 min de espera) y el resumen no lo decia
+    $r.ReposSinRespuesta = @(ConvertFrom-ReposFallidosApt $salida)
+    if ($r.ReposSinRespuesta) { Log "    no respondio: $($r.ReposSinRespuesta -join ', ') (sus paquetes no se revisaron)" DarkYellow }
     if ($codigo -ne 0) {
         # Sin update no se actualiza nada, pero la cache de apt se borra igual (al final, sin riesgo)
         $ultimoError = $salida | Where-Object { $_ -match '^E: ' } | Select-Object -Last 1
@@ -444,6 +448,19 @@ function ConvertFrom-SimulacionApt($lineas) {
     $lineaTotal = $lineas | Where-Object { $_ -match 'and (\d+) not upgraded' } | Select-Object -Last 1
     if ($lineaTotal -match 'and (\d+) not upgraded') { $retenidos = [int]$Matches[1] }
     return [pscustomobject]@{ Paquetes = $paquetes; Retenidos = $retenidos }
+}
+
+# Lee la salida de "apt-get update": los repositorios que no se pudieron descargar ("W: Failed to fetch <url>").
+# Devuelve un nombre corto por repositorio, sin repetir: "ppa:dueno/nombre" para los PPA de Launchpad y
+# el servidor para los demas (un mismo servidor suele fallar en varias URL: jammy, jammy-updates...).
+function ConvertFrom-ReposFallidosApt($lineas) {
+    $repos = foreach ($l in $lineas) {
+        if ("$l" -notmatch '^[WE]: Failed to fetch (\S+)') { continue }
+        $url = $Matches[1]
+        if ($url -match '^\w+://ppa\.launchpad(?:content)?\.net/([^/]+)/([^/]+)/') { "ppa:$($Matches[1])/$($Matches[2])" }
+        elseif ($url -match '^\w+://([^/]+)') { $Matches[1] }
+    }
+    $repos | Select-Object -Unique
 }
 
 # Parte de Update-PaquetesWsl que corre solo si apt-get update funciono: lista lo que hay para
