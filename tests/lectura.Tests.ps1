@@ -23,6 +23,28 @@ Describe 'ConvertFrom-ResultadoWinget (paso 16)' {
     }
 }
 
+Describe 'ConvertFrom-DistrosEnMarcha (paso 13)' {
+    $registradas = @('Ubuntu-22.04', 'docker-desktop')
+    It 'lee la salida en UTF-8 (WSL_UTF8=1)' {
+        $r = ConvertFrom-DistrosEnMarcha @('Ubuntu-22.04', 'docker-desktop', '') $registradas
+        $r.Count | Should Be 2
+        $r[0] | Should Be 'Ubuntu-22.04'
+    }
+    It 'lee la salida en UTF-16 leida como ANSI (nulos entre letras)' {
+        $nulo = [char]0
+        $linea = ('Ubuntu-22.04'.ToCharArray() -join $nulo) + $nulo
+        $r = ConvertFrom-DistrosEnMarcha @($linea, "$nulo", '') $registradas
+        $r.Count | Should Be 1
+        # -eq y Should Be comparan con la cultura, que ignora los nulos: se compara el largo
+        $r[0].Length | Should Be 'Ubuntu-22.04'.Length
+    }
+    It 'sin distros en marcha devuelve una lista vacia, no $null ni el mensaje' {
+        $r = ConvertFrom-DistrosEnMarcha @('There are no running distributions.') $registradas
+        ($null -eq $r) | Should Be $false
+        $r.Count | Should Be 0
+    }
+}
+
 Describe 'ConvertFrom-SalidaTrim (paso 14)' {
     It 'quita el progreso en ingles y en espanol y parte el informe final en lineas' {
         $mensajes = @(

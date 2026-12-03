@@ -236,6 +236,56 @@ function Get-DiscosVirtuales {
     if (Test-Path $docker) { [pscustomobject]@{ Nombre = 'Docker (datos)'; Ruta = $docker } }
 }
 
+# Nombres de distro de la salida de "wsl -l --running -q". Sin WSL_UTF8 llega en UTF-16 leido como
+# ANSI (un caracter nulo entre letras), asi que se quitan los nulos. Solo cuentan los nombres
+# registrados: cualquier otra linea (un mensaje de "no hay distribuciones", vacias) se descarta.
+function ConvertFrom-DistrosEnMarcha($lineas, $registradas) {
+    return , @(foreach ($l in $lineas) {
+        $nombre = ("$l" -replace "`0", '').Trim()
+        if ($nombre -and $nombre -in $registradas) { $nombre }
+    })
+}
+
+# Distros WSL en marcha ahora (lista vacia si ninguna). Solo consulta: no enciende WSL.
+function Get-DistrosEnMarcha {
+    $registradas = @(foreach ($d in Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss -ErrorAction SilentlyContinue) {
+        (Get-ItemProperty $d.PSPath).DistributionName
+    })
+    $antes = $env:WSL_UTF8
+    $env:WSL_UTF8 = '1'
+    try { $lineas = @(& wsl.exe -l --running -q 2>$null) } finally { $env:WSL_UTF8 = $antes }
+    return , (ConvertFrom-DistrosEnMarcha $lineas $registradas)
+}
+
+# Compacta un .vhdx con diskpart (solo lectura + compact). Si falla, lo desconecta para no dejarlo
+# conectado. Devuelve el codigo de diskpart y sus dos ultimas lineas utiles.
+function Invoke-CompactarVhdx($ruta) {
+    $guion = Join-Path $env:TEMP 'compactar_vhdx.txt'
+    Set-Content $guion -Encoding ASCII -Value @(
+        "select vdisk file=`"$ruta`"", 'attach vdisk readonly', 'compact vdisk', 'detach vdisk')
+    $salida = & diskpart.exe /s $guion 2>&1
+    $codigo = $LASTEXITCODE
+    if ($codigo -ne 0) {
+        Set-Content $guion -Encoding ASCII -Value @("select vdisk file=`"$ruta`"", 'detach vdisk')
+        & diskpart.exe /s $guion 2>&1 | Out-Null
+    }
+    Remove-Item $guion -ErrorAction SilentlyContinue
+    $error1 = @($salida | Where-Object { "$_".Trim() } | Select-Object -Last 2) -join ' '
+    return [pscustomobject]@{ Codigo = $codigo; Error = $error1 }
+}
+
+# Apaga WSL y espera a que no quede ninguna distro en marcha (hasta 30 s). Devuelve las que
+# siguen en marcha (vacia si se apago todo).
+function Stop-Wsl {
+    & wsl.exe --shutdown 2>&1 | Out-Null
+    for ($i = 0; $i -lt 6; $i++) {
+        Start-Sleep -Seconds 5
+        $enMarcha = Get-DistrosEnMarcha
+        if ($enMarcha.Count -eq 0) { break }
+    }
+    return , $enMarcha
+}
+
 # Indica si Docker esta instalado y su motor en marcha (si Docker Desktop esta cerrado no se puede limpiar)
 function Test-DockerActivo {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return $false }
@@ -1510,23 +1560,33 @@ if ($hacerCompactar) {
             Stop-Process -Force -ErrorAction SilentlyContinue
     }
     Log "  apagando WSL..."
-    & wsl.exe --shutdown 2>&1 | Out-Null
-    Start-Sleep -Seconds 5
+    $enMarcha = Stop-Wsl
+    if ($enMarcha.Count -gt 0) {
+        Log "  WSL sigue en marcha despues de apagarlo ($($enMarcha -join ', ')): esos discos pueden no compactarse" DarkYellow
+    }
 
     foreach ($v in $discosVirtuales) {
         $antes = (Get-Item $v.Ruta).Length
-        Log ("  compactando {0} ({1:N2} GB), puede tardar unos minutos..." -f $v.Nombre, ($antes / 1GB))
-        $guion = Join-Path $env:TEMP 'compactar_vhdx.txt'
-        Set-Content $guion -Encoding ASCII -Value @(
-            "select vdisk file=`"$($v.Ruta)`"", 'attach vdisk readonly', 'compact vdisk', 'detach vdisk')
-        $salida = & diskpart.exe /s $guion 2>&1
-        $codigo = $LASTEXITCODE
-        if ($codigo -ne 0) {
-            # Si fallo a mitad, asegurarse de que el disco no quede conectado
-            Set-Content $guion -Encoding ASCII -Value @("select vdisk file=`"$($v.Ruta)`"", 'detach vdisk')
-            & diskpart.exe /s $guion 2>&1 | Out-Null
+        # Algo puede volver a encender WSL despues del apagado: el 03/12/2026 la maquina virtual arranco
+        # 4 s despues de "wsl --shutdown" (lo lanzo un proceso que ya no existia al revisarlo) y el disco
+        # de Ubuntu dio "en uso por otro proceso". Antes de cada disco se mira si hay distros en marcha.
+        $enMarcha = Get-DistrosEnMarcha
+        if ($enMarcha.Count -gt 0) {
+            Log "  WSL se volvio a encender ($($enMarcha -join ', ')): se apaga de nuevo antes de compactar $($v.Nombre)" DarkYellow
+            $enMarcha = Stop-Wsl
         }
-        Remove-Item $guion -ErrorAction SilentlyContinue
+        Log ("  compactando {0} ({1:N2} GB), puede tardar unos minutos..." -f $v.Nombre, ($antes / 1GB))
+        $r = Invoke-CompactarVhdx $v.Ruta
+        if ($r.Codigo -ne 0) {
+            # Un solo reintento, despues de apagar WSL otra vez: si sigue en uso, lo tiene otro programa
+            $enMarcha = Get-DistrosEnMarcha
+            $quien = if ($enMarcha.Count -gt 0) { "en marcha: $($enMarcha -join ', ')" } else { 'ninguna distro en marcha' }
+            Log "  $($v.Nombre) no se pudo compactar (codigo $($r.Codigo), $quien): se apaga WSL y se reintenta una vez..." DarkYellow
+            Log "    diskpart: $($r.Error)" DarkGray
+            $null = Stop-Wsl
+            $r = Invoke-CompactarVhdx $v.Ruta
+        }
+        $codigo = $r.Codigo
         $despues = (Get-Item $v.Ruta).Length
         # Se mide por lo que achico el .vhdx (no es disperso, asi que es lo que se libero en C:).
         # El espacio libre de C: no sirve aqui: al apagar WSL, Windows borra su swap.vhdx de %TEMP%
@@ -1537,8 +1597,7 @@ if ($hacerCompactar) {
             Log ("  {0}: {1:N2} GB -> {2:N2} GB, {3} MB liberados" -f $v.Nombre, ($antes / 1GB), ($despues / 1GB), $liberado) Green
             $total += $liberado
         } else {
-            $error1 = $salida | Where-Object { "$_".Trim() } | Select-Object -Last 2
-            Log "  no se pudo compactar $($v.Nombre) (codigo $codigo): $($error1 -join ' ')" Red
+            Log "  no se pudo compactar $($v.Nombre) tampoco al reintentar (codigo $codigo): $($r.Error)" Red
         }
     }
 
@@ -1615,9 +1674,11 @@ $appsNoAplican = @()   # winget las lista pero no las puede actualizar (version 
 # - Edge: winget falla siempre ("install technology is different"); Edge Update lo mantiene al dia
 # - Spotify: su instalador se niega a correr como administrador (codigo -1978335146); se actualiza sola
 $appsAutoactualizables = @{
-    'Microsoft.AppInstaller' = 'se actualiza sola desde la Microsoft Store'
-    'Microsoft.Edge'         = 'se actualiza sola con Edge Update'
-    'Spotify.Spotify'        = 'se actualiza sola (su instalador no funciona como administrador)'
+    # Solo el como o el porque: el resumen ya las muestra bajo "Se actualizan solas" (el 03/12/2026 salia
+    # "Se actualizan solas" y debajo "motivo: se actualiza sola (...)")
+    'Microsoft.AppInstaller' = 'desde la Microsoft Store'
+    'Microsoft.Edge'         = 'con Edge Update'
+    'Spotify.Spotify'        = 'su instalador no funciona como administrador'
 }
 # Apps cuyo instalador se cancela si estan abiertas, y que el script nunca cierra (puede haber archivos sin
 # guardar). Id de winget -> proceso. Caso real del 26/11/2026: VS Code abierto, el instalador vio "Visual
@@ -1644,7 +1705,7 @@ if ($seActualizo) {
     foreach ($app in $appsDisponibles) {
         if ($appsAutoactualizables.ContainsKey($app.Id)) {
             $motivo = $appsAutoactualizables[$app.Id]
-            Log "  omitido $($app.Nombre): $motivo" DarkGray
+            Log "  omitido $($app.Nombre): se actualiza sola ($motivo)" DarkGray
             $appsOmitidas += $app | Add-Member -NotePropertyName Motivo -NotePropertyValue $motivo -PassThru -Force
             continue
         }
