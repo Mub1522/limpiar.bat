@@ -59,10 +59,14 @@ function Close-Tarjeta {
 }
 
 # Recorta un texto a un ancho fijo para que las tablas de consola queden alineadas
-# (siempre deja al menos un espacio de separacion con la columna siguiente)
-function Format-Ancho($texto, $ancho) {
+# (siempre deja al menos un espacio de separacion con la columna siguiente).
+# -DesdeElFinal conserva el final: en las versiones es donde esta el cambio. El 02/12/2026 la tabla de WSL
+# mostraba "3.0.2-0ubun... -> 3.0.2-0ubuntu1.31" y no se veia de que version venia.
+function Format-Ancho($texto, $ancho, [switch]$DesdeElFinal) {
     $t = "$texto"
-    if ($t.Length -gt $ancho - 1) { $t = $t.Substring(0, $ancho - 4) + '...' }
+    if ($t.Length -gt $ancho - 1) {
+        $t = if ($DesdeElFinal) { '...' + $t.Substring($t.Length - ($ancho - 4)) } else { $t.Substring(0, $ancho - 4) + '...' }
+    }
     return $t.PadRight($ancho)
 }
 
@@ -240,7 +244,7 @@ function Write-TablaApps($titulo, $apps, $color, [switch]$ConMotivo) {
     $nombres = Get-NombresTablaApps $apps 34
     for ($i = 0; $i -lt $apps.Count; $i++) {
         $a = $apps[$i]
-        Out-Resumen ('      ' + (Format-Ancho $nombres[$i] 34) + (Format-Ancho $a.Instalada 15) + '-> ' + $a.Disponible) $color
+        Out-Resumen ('      ' + (Format-Ancho $nombres[$i] 34) + (Format-Ancho $a.Instalada 15 -DesdeElFinal) + '-> ' + $a.Disponible) $color
         if ($ConMotivo -and $a.Motivo) { Out-Resumen "        motivo: $($a.Motivo)" DarkGray }
 
         # Correo: nombre completo (el texto se ajusta solo) y las versiones debajo

@@ -124,6 +124,16 @@ Describe 'Format-Ancho' {
         $t.Length | Should Be 12
         $t | Should Be 'Microsof... '
     }
+
+    It '-DesdeElFinal conserva el final de una version (caso del 02/12/2026)' {
+        $t = Format-Ancho '3.0.2-0ubuntu1.30' 15 -DesdeElFinal
+        $t.Length | Should Be 15
+        $t | Should Be '...0ubuntu1.30 '
+    }
+
+    It '-DesdeElFinal no toca lo que cabe' {
+        Format-Ancho '0.23.6' 15 -DesdeElFinal | Should Be '0.23.6         '
+    }
 }
 
 Describe 'Get-NotaPuntosLimite' {
