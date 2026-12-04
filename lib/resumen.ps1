@@ -292,13 +292,14 @@ function Show-Resumen($d) {
         $lento = @($d.PasosLentos)[0]
         $largo = @($d.PasosLargos)[0]
         if ($lento) {
-            Write-Estado 'AVISO' 'Duracion' ('{0:N0} min; el paso {1} tardo {2:N0} min y lo normal es {3:N0} min (ver log)' -f ($d.SegundosLimpieza / 60), $lento.Paso, ($lento.Segundos / 60), [math]::Max(1, $lento.Normal / 60))
+            Write-Estado 'AVISO' 'Duracion' ('{0:N0} min; el paso {1} tardo {2:N0} min y lo normal es {3:N0} min (ver log)' -f ($d.SegundosLimpieza / 60), $lento.Paso, ($lento.Segundos / 60), [math]::Max([double]1, $lento.Normal / 60))
         } elseif ($largo) {
             # INFO y no AVISO: la primera vez no hay con que comparar, y a veces es esperable (muchas apps que actualizar)
             Write-Estado 'INFO' 'Duracion' ('{0}; el paso {1} tardo {2}' -f (Format-Duracion $d.SegundosLimpieza), $largo.Paso, (Format-Duracion $largo.Segundos))
             Write-Nota (Get-NotaPasoLargo $largo.Paso)
         } else {
-            Write-Dato 'Duracion' ('{0:N0} min' -f [math]::Max(1, $d.SegundosLimpieza / 60)) White
+            # [double]1: con 1 se usa Max de Int32 y 10.5 min salia "10" (el log decia "11"), 04/12/2026
+            Write-Dato 'Duracion' ('{0:N0} min' -f [math]::Max([double]1, $d.SegundosLimpieza / 60)) White
         }
     }
 
