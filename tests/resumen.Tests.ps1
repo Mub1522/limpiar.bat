@@ -112,6 +112,33 @@ Describe 'Get-NotaEspacioBaja' {
         $nota | Should Not Match 'actualizaron'
         $nota | Should Match 'Windows Update'
     }
+    It 'explica si subio 1 GB o mas por debajo de lo liberado (caso del 04/12/2026)' {
+        # 8,13 GB liberados (en MB), los puntos bajaron 1,72 GB y C: solo subio 5,5 GB
+        $nota = Get-NotaEspacioBaja @{ LibreInicio = 21.3GB; LibreFin = 26.8GB; Total = 8325; PuntosInicio = 2.70GB; PuntosFin = 0.98GB
+            AppsActualizadas = @(1..16 | ForEach-Object { [pscustomobject]@{ Nombre = "app$_" } }) }
+        $nota | Should Match '^Subio 4[.,]3\d GB menos de lo liberado'
+        $nota | Should Match 'se actualizaron 16 app'
+    }
+    It 'no dice nada si subio casi lo liberado' {
+        Get-NotaEspacioBaja @{ LibreInicio = 20GB; LibreFin = 27.5GB; Total = 8000; PuntosInicio = 1GB; PuntosFin = 1GB } | Should BeNullOrEmpty
+    }
+}
+
+Describe 'Get-EstadoSfc' {
+    It 'no muestra nada si no se hizo la reparacion' {
+        Get-EstadoSfc @{ HizoReparacion = $false; ResultadoSfc = $null } | Should BeNullOrEmpty
+    }
+    It 'archivos reparados es INFO (caso del 04/12/2026)' {
+        $e = Get-EstadoSfc @{ HizoReparacion = $true; ResultadoSfc = 'Reparado' }
+        $e.Nivel | Should Be 'INFO'
+        $e.Texto | Should Match 'los reparo'
+    }
+    It 'lo que no pudo reparar o terminar es AVISO; un resultado desconocido, NA' {
+        (Get-EstadoSfc @{ HizoReparacion = $true; ResultadoSfc = 'NoReparado' }).Nivel | Should Be 'AVISO'
+        (Get-EstadoSfc @{ HizoReparacion = $true; ResultadoSfc = 'NoTermino' }).Nivel | Should Be 'AVISO'
+        (Get-EstadoSfc @{ HizoReparacion = $true; ResultadoSfc = $null }).Nivel | Should Be 'NA'
+        (Get-EstadoSfc @{ HizoReparacion = $true; ResultadoSfc = 'SinProblemas' }).Nivel | Should Be 'OK'
+    }
 }
 
 Describe 'Format-Ancho' {
@@ -143,6 +170,20 @@ Describe 'Get-NotaPuntosLimite' {
     It 'nada si no hubo, o si no se pudo leer' {
         Get-NotaPuntosLimite @{ InstantaneasPorLimite = 0 } | Should BeNullOrEmpty
         Get-NotaPuntosLimite @{ InstantaneasPorLimite = $null } | Should BeNullOrEmpty
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 0; PuntosQuitadosPorWindows = 0 } | Should BeNullOrEmpty
+    }
+    It 'sin evento volsnap, explica los puntos que Windows quito por su cuenta (caso del 04/12/2026)' {
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 0; PuntosQuitadosPorWindows = 1 } | Should Match '^Windows quito 1 punto.*por su cuenta'
+    }
+}
+
+Describe 'Write-Dato' {
+    Mock Out-Resumen { }
+    It 'recorta en la consola una etiqueta que no deja lugar a los puntos (caso del 04/12/2026)' {
+        $script:resumenHtml = New-Object Text.StringBuilder
+        Write-Dato 'Wallpaper Engine User Interface' '+5 s' White
+        Assert-MockCalled Out-Resumen -Scope It -Times 1 -ParameterFilter { $texto -match '^    Wallpaper Engine User Int\.\.\. \.+ \+5 s$' }
+        $script:resumenHtml.ToString() | Should Match 'Wallpaper Engine User Interface'
     }
 }
 

@@ -171,7 +171,7 @@ function Clear-Folder($path, $HorasMinimas = 0) {
 
 # Ejecuta una herramienta de consola (dism, sfc) mostrando su salida en el log.
 # Devuelve el codigo de salida.
-function Invoke-Herramienta($exe, $argumentos, [switch]$Unicode) {
+function Invoke-Herramienta($exe, $argumentos, [switch]$Unicode, [System.Collections.Generic.List[string]]$Salida) {
     # sfc escribe en UTF-16: sin esto su salida sale con caracteres raros
     $encAnterior = [Console]::OutputEncoding
     if ($Unicode) { [Console]::OutputEncoding = [Text.Encoding]::Unicode }
@@ -181,6 +181,8 @@ function Invoke-Herramienta($exe, $argumentos, [switch]$Unicode) {
             # Las barras de progreso reescriben la linea con `r: quedarse con el ultimo estado
             $linea = $_ -split "`r" | Where-Object { $_.Trim() } | Select-Object -Last 1
             if (-not $linea) { return }
+            # Con -Salida, quien llama recibe todas las lineas (tambien las de progreso que no van al log)
+            if ($null -ne $Salida) { $Salida.Add($linea.Trim()) }
             # Progreso: registrar solo cada 10% para no llenar el log de cientos de lineas
             if ($linea -match '(\d+)[\.,]?\d*\s*%') {
                 $decena = [math]::Floor([int]$Matches[1] / 10)
@@ -193,6 +195,27 @@ function Invoke-Herramienta($exe, $argumentos, [switch]$Unicode) {
         [Console]::OutputEncoding = $encAnterior
     }
     return $LASTEXITCODE
+}
+
+# Puntos de restauracion que habia al empezar ($inicio) y ya no estan ($ahora), comparados por SequenceNumber.
+# El paso 15 lo mira antes de borrar nada, asi que los quito Windows. Caso real del 04/12/2026 en otro equipo:
+# los puntos bajaron de 2,70 a 0,98 GB, el paso 15 encontro solo el nuevo y no hubo evento volsnap 33.
+function Select-PuntosQuitados($inicio, $ahora) {
+    $siguen = @($ahora | ForEach-Object { [long]$_.SequenceNumber })
+    return , @($inicio | Where-Object { $_ -and [long]$_.SequenceNumber -notin $siguen })
+}
+
+# Resultado de "sfc /scannow" leido de su texto (su codigo de salida no distingue los casos), en espanol o
+# en ingles: 'SinProblemas', 'Reparado', 'NoReparado', 'NoTermino' o $null si no se reconoce. Los .ps1 son
+# solo ASCII: las letras con tilde van como "." en las expresiones. Antes el resultado solo quedaba en el log:
+# el 04/12/2026, en otro equipo, SFC reparo archivos danados y el resumen no lo decia.
+function ConvertFrom-ResultadoSfc($lineas) {
+    $texto = @($lineas) -join ' '
+    if ($texto -match 'unable to fix|no pudo (corregir|reparar)') { return 'NoReparado' }
+    if ($texto -match 'successfully repaired|los repar. correctamente') { return 'Reparado' }
+    if ($texto -match 'did not find any integrity violations|no encontr. ninguna (infracci.n|infracciones|violaci.n)') { return 'SinProblemas' }
+    if ($texto -match 'could not perform|could not start|repair pending|no pudo (realizar|iniciar)|reparaci.n del sistema pendiente') { return 'NoTermino' }
+    return $null
 }
 
 # Lineas de Optimize-Volume -ReTrim -Verbose que van al log: sin las de progreso ("NN% completado",
@@ -560,10 +583,17 @@ function Get-Columna($linea, $desde, $hasta) {
 # log del instalador (con el nombre de usuario), que no explica nada y no debe ir al correo. Los codigos
 # salen de "winget error <codigo>". Tipo 'NoAplica': winget nunca la va a poder actualizar (no es un fallo).
 # Caso real del 27/11/2026 en otro equipo: 5 apps fallaron y 3 motivos eran rutas de log.
-function ConvertFrom-ResultadoWinget($codigo, $resultado) {
+# -1978335107: la app esta instalada solo para el usuario y winget no la toca desde una consola de administrador
+# (el script siempre lo es). Es 'NoAplica': fallaria igual en cada ejecucion. Caso real del 04/12/2026 en otro
+# equipo: FFmpeg y uv, con el motivo en ingles.
+function ConvertFrom-ResultadoWinget($codigo, $resultado, $id) {
     $abierta = 'suele pasar si la app estaba abierta'
     $motivo = switch ($codigo) {
         -1978335189 { 'la version nueva no aplica a este equipo (suele ser una version de pago o para otro sistema): se actualiza a mano' }
+        -1978335107 {
+            $comando = if ($id) { "winget upgrade --id $id" } else { 'winget upgrade' }
+            "instalada solo para tu usuario: actualizala sin administrador con '$comando'"
+        }
         -1978335226 { "fallo su instalador; $abierta" }
         -1978335159 { "fallo su instalador (MSI); $abierta" }
         -1978335184 {
@@ -581,7 +611,7 @@ function ConvertFrom-ResultadoWinget($codigo, $resultado) {
             else { "$resultado" }
         }
     }
-    $tipo = if ($codigo -eq -1978335189) { 'NoAplica' } else { 'Fallo' }
+    $tipo = if ($codigo -in -1978335189, -1978335107) { 'NoAplica' } else { 'Fallo' }
     return [pscustomobject]@{ Tipo = $tipo; Motivo = "$motivo (codigo $codigo)" }
 }
 
@@ -846,8 +876,11 @@ $trimError = $null   # motivo si el TRIM del paso 14 falla (va al resumen)
 $dockerLiberado = 0          # bytes liberados dentro del disco virtual de Docker (paso 11)
 $imagenesDockerBorradas = @()
 $actualizacionesWsl = @()    # resultado de apt por distribucion WSL (paso 12)
+$resultadoSfc = $null        # paso 10 (ConvertFrom-ResultadoSfc); $null si no se hizo o no se reconocio
 $libreInicio = (Get-PSDrive C).Free
 $puntosInicio = Get-EspacioPuntos   # para explicar en el resumen si el espacio libre baja
+# Los puntos que habia al empezar: el paso 15 dice cuales quito Windows solo durante la limpieza
+$listaPuntosInicio = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber)
 $inicioLimpieza = Get-Date          # paso 15: instantaneas que Windows borro solo desde aqui
 $maxPuntos = 2         # puntos de restauracion a conservar (se borran los mas viejos)
 $horasTemporales = 24  # en los pasos 1 y 2 solo se borran temporales sin modificar en este tiempo
@@ -1448,8 +1481,11 @@ if ($hacerReparacion) {
     else { Log "  DISM RestoreHealth termino con error (codigo $codigo)" Red }
 
     Log "  SFC: revisando archivos del sistema..."
-    Invoke-Herramienta sfc.exe @('/scannow') -Unicode | Out-Null
-    Log "  SFC terminado (el resultado esta en las lineas de arriba)" Green
+    $salidaSfc = New-Object 'System.Collections.Generic.List[string]'
+    Invoke-Herramienta sfc.exe @('/scannow') -Unicode -Salida $salidaSfc | Out-Null
+    $resultadoSfc = ConvertFrom-ResultadoSfc $salidaSfc
+    if ($resultadoSfc) { Log "  SFC terminado: $resultadoSfc" Green }
+    else { Log "  SFC terminado, pero no se reconocio su resultado (ver las lineas de arriba)" DarkYellow }
 } else {
     Log "  reparacion omitida" DarkYellow
 }
@@ -1610,6 +1646,9 @@ if ($hacerCompactar) {
             Log "  Docker Desktop estaba abierto pero no esta en $dockerExe : abrelo a mano" DarkYellow
         }
     }
+} elseif (-not $discosVirtuales) {
+    # Sin discos no se pregunta: "omitida" en amarillo parecia algo que el usuario rechazo (04/12/2026)
+    Log "  no hay discos virtuales de Docker ni WSL: se omite" DarkGray
 } else {
     Log "  compactacion omitida" DarkYellow
 }
@@ -1638,7 +1677,12 @@ if ($discoC.MediaType -eq 'SSD') {
 # --- Paso 15: conservar solo los puntos de restauracion mas recientes ---
 Start-Paso 15 "Paso 15: puntos de restauracion (se conservan los $maxPuntos mas recientes)"
 $puntos = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber)
-Log "  hay $($puntos.Count) punto(s) de restauracion"
+Log "  hay $($puntos.Count) punto(s) de restauracion (al empezar la limpieza habia $($listaPuntosInicio.Count))"
+# Los que habia al empezar y ya no estan, antes de que este paso borre nada: los quito Windows
+$puntosQuitadosPorWindows = Select-PuntosQuitados $listaPuntosInicio $puntos
+foreach ($p in $puntosQuitadosPorWindows) {
+    Log "  Windows quito solo, durante la limpieza: $($p.ConvertToDateTime($p.CreationTime).ToString('dd/MM/yyyy HH:mm')) - $($p.Description)" DarkGray
+}
 if ($puntos.Count -gt $maxPuntos) {
     # API oficial de Windows: borra un punto concreto por su numero, sin tocar otras instantaneas
     Add-Type -Namespace Win32 -Name SrClient -MemberDefinition `
@@ -1736,9 +1780,10 @@ if ($seActualizo) {
             $appsActualizadas += $app
         } else {
             # El texto original de winget queda en el log; al resumen va el motivo en palabras
-            $fallo = ConvertFrom-ResultadoWinget $codigo $resultado
+            $fallo = ConvertFrom-ResultadoWinget $codigo $resultado $app.Id
             Log "    ERROR (codigo $codigo): $resultado" Red
-            Log "    motivo: $($fallo.Motivo)" DarkYellow
+            # Si el motivo es el mismo texto de winget, no se repite (el 04/12/2026 salia dos veces seguidas)
+            if ($fallo.Motivo -ne "$resultado (codigo $codigo)") { Log "    motivo: $($fallo.Motivo)" DarkYellow }
             $app = $app | Add-Member -NotePropertyName Motivo -NotePropertyValue $fallo.Motivo -PassThru -Force
             if ($fallo.Tipo -eq 'NoAplica') { $appsNoAplican += $app } else { $appsFallidas += $app }
         }
@@ -1839,6 +1884,9 @@ Show-Resumen @{
     PuntosInicio     = $puntosInicio
     PuntosFin        = $puntosFin
     InstantaneasPorLimite = $instantaneasPorLimite
+    PuntosQuitadosPorWindows = $puntosQuitadosPorWindows.Count
+    HizoReparacion   = $hacerReparacion
+    ResultadoSfc     = $resultadoSfc
     PasosLargos      = $pasosLargos
     DistrosApt       = $distrosApt
     ActualizarWsl    = $actualizarWsl

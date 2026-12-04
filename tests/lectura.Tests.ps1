@@ -21,6 +21,50 @@ Describe 'ConvertFrom-ResultadoWinget (paso 16)' {
         (ConvertFrom-ResultadoWinget -1 'Hash mismatch').Motivo | Should Be 'Hash mismatch (codigo -1)'
         (ConvertFrom-ResultadoWinget -1 'ver D:\logs\a.log').Motivo | Should Not Match '\\'
     }
+    It 'una app instalada solo para el usuario no es un fallo y dice como actualizarla (caso del 04/12/2026)' {
+        $r = ConvertFrom-ResultadoWinget -1978335107 'The requested operation is not permitted from an administrator context on packages installed within the user scope.' 'Gyan.FFmpeg'
+        $r.Tipo | Should Be 'NoAplica'
+        $r.Motivo | Should Match 'solo para tu usuario'
+        $r.Motivo | Should Match 'winget upgrade --id Gyan\.FFmpeg'
+        $r.Motivo | Should Not Match 'administrator context'
+    }
+}
+
+Describe 'ConvertFrom-ResultadoSfc (paso 10)' {
+    # Las tildes se arman con [char]: los .ps1 son solo ASCII
+    $o = [char]0xF3; $n = [char]0xF1
+    It 'reconoce "encontro archivos danados y los reparo" en espanol (caso del 04/12/2026)' {
+        $lineas = @("Se complet$o la comprobaci$o"+"n de 100%.",
+            "Protecci$o"+"n de recursos de Windows encontr$o archivos da$n"+"ados y los repar$o correctamente.",
+            'Para las reparaciones en linea, los detalles se encuentran en el archivo de registro de CBS ubicado en')
+        ConvertFrom-ResultadoSfc $lineas | Should Be 'Reparado'
+    }
+    It 'reconoce los casos en ingles' {
+        ConvertFrom-ResultadoSfc 'Windows Resource Protection did not find any integrity violations.' | Should Be 'SinProblemas'
+        ConvertFrom-ResultadoSfc 'Windows Resource Protection found corrupt files and successfully repaired them.' | Should Be 'Reparado'
+        ConvertFrom-ResultadoSfc 'Windows Resource Protection found corrupt files but was unable to fix some of them.' | Should Be 'NoReparado'
+        ConvertFrom-ResultadoSfc 'Windows Resource Protection could not perform the requested operation.' | Should Be 'NoTermino'
+    }
+    It 'reconoce "sin problemas" y "no pudo corregir" en espanol' {
+        ConvertFrom-ResultadoSfc ("Protecci$o"+"n de recursos de Windows no encontr$o ninguna infracci$o"+"n de integridad.") | Should Be 'SinProblemas'
+        ConvertFrom-ResultadoSfc ("Protecci$o"+"n de recursos de Windows encontr$o archivos da$n"+"ados, pero no pudo corregir algunos de ellos.") | Should Be 'NoReparado'
+    }
+    It 'devuelve $null si no reconoce el texto' {
+        ConvertFrom-ResultadoSfc @('algo distinto', '') | Should BeNullOrEmpty
+    }
+}
+
+Describe 'Select-PuntosQuitados (paso 15)' {
+    $p = { param($n) [pscustomobject]@{ SequenceNumber = [uint32]$n } }
+    It 'devuelve los que habia al empezar y ya no estan (caso del 04/12/2026)' {
+        $r = Select-PuntosQuitados @((& $p 40), (& $p 41)) @((& $p 42))
+        $r.Count | Should Be 2
+    }
+    It 'sin puntos quitados devuelve una lista vacia, no $null' {
+        $r = Select-PuntosQuitados @((& $p 40)) @((& $p 40), (& $p 41))
+        $null -eq $r | Should Be $false
+        $r.Count | Should Be 0
+    }
 }
 
 Describe 'ConvertFrom-DistrosEnMarcha (paso 13)' {
