@@ -116,7 +116,11 @@ function Write-Seccion($titulo) {
 
 # Dato "etiqueta ..... valor"; en el correo, etiqueta a la izquierda y valor a la derecha
 function Write-Dato($etiqueta, $valor, $color = 'White') {
-    Out-Resumen ('    ' + "$etiqueta ".PadRight(30, '.') + ' ' + $valor) $color
+    # En consola la etiqueta se recorta si no deja lugar a los puntos: el 04/12/2026 "Wallpaper Engine User
+    # Interface" (31) quedaba pegada al valor. El correo la muestra completa.
+    $e = "$etiqueta"
+    if ($e.Length -gt 28) { $e = $e.Substring(0, 25) + '...' }
+    Out-Resumen ('    ' + "$e ".PadRight(30, '.') + ' ' + $valor) $color
 
     Add-Html ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ' + $script:lineaHtml + '"><tr>' +
         '<td style="padding:8px 8px 8px 0;font-size:14px;color:#a1a1aa">' + (Format-HtmlTexto $etiqueta) + '</td>' +
@@ -216,9 +220,30 @@ function Get-TextoPuntos($d) {
 # Si Windows borro instantaneas por el limite de espacio de los puntos (paso 15). Va aunque los puntos cambien
 # menos de 100 MB: se perdio un punto de restauracion viejo y el usuario tiene que saber que no fue la limpieza.
 function Get-NotaPuntosLimite($d) {
-    if (-not ($d.InstantaneasPorLimite -gt 0)) { return $null }
     # Corto para que entre en el recuadro de la consola (Out-Resumen no parte las lineas)
-    return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.InstantaneasPorLimite
+    if ($d.InstantaneasPorLimite -gt 0) {
+        return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.InstantaneasPorLimite
+    }
+    # Sin evento volsnap 33, pero faltan puntos que habia al empezar (el paso 15 lo mira antes de borrar):
+    # el 04/12/2026, en otro equipo, bajaron de 2,70 a 0,98 GB y el resumen no decia por que
+    if ($d.PuntosQuitadosPorWindows -gt 0) {
+        return 'Windows quito {0} punto(s) viejo(s) por su cuenta (no la limpieza)' -f $d.PuntosQuitadosPorWindows
+    }
+    return $null
+}
+
+# Resultado de SFC (paso 10) para el resumen: Nivel y Texto, o $null si no se hizo la reparacion.
+# Reparado es INFO y no AVISO: ya quedo resuelto, pero conviene saberlo (04/12/2026: solo estaba en el log).
+function Get-EstadoSfc($d) {
+    if (-not $d.HizoReparacion) { return $null }
+    $nivel, $texto = switch ($d.ResultadoSfc) {
+        'SinProblemas' { 'OK', 'SFC no encontro archivos danados' }
+        'Reparado'     { 'INFO', 'SFC encontro archivos danados y los reparo' }
+        'NoReparado'   { 'AVISO', 'SFC encontro archivos danados que no pudo reparar: reinicia y vuelve a hacer la reparacion' }
+        'NoTermino'    { 'AVISO', 'SFC no pudo terminar la revision: reinicia y vuelve a hacer la reparacion' }
+        default        { 'NA', 'no se reconocio el resultado de SFC (ver log, paso 10)' }
+    }
+    [pscustomobject]@{ Nivel = $nivel; Texto = $texto }
 }
 
 # Estado de un disco fisico (Get-PhysicalDisk) con sus contadores (Get-StorageReliabilityCounter, $null sin
@@ -259,8 +284,19 @@ function Get-EstadoVolumen($v) {
     [pscustomobject]@{ Nivel = $nivel; Texto = $texto }
 }
 
+# Tambien si subio 1 GB o mas por debajo de lo esperado (lo liberado mas lo que bajaron los puntos): el
+# 04/12/2026, en otro equipo, se liberaron 8,13 GB, los puntos bajaron 1,72 GB y C: solo subio 5,5 GB.
 function Get-NotaEspacioBaja($d) {
-    if ($d.LibreFin - $d.LibreInicio -gt -100MB) { return $null }
+    $cambio = $d.LibreFin - $d.LibreInicio
+    $menosQueLoLiberado = $null
+    if ($cambio -gt -100MB) {
+        $esperado = [double]$d.Total * 1MB
+        if ($null -ne $d.PuntosInicio -and $null -ne $d.PuntosFin -and $d.PuntosInicio -gt $d.PuntosFin) {
+            $esperado += $d.PuntosInicio - $d.PuntosFin
+        }
+        if ($esperado - $cambio -lt 1GB) { return $null }
+        $menosQueLoLiberado = $esperado - $cambio
+    }
     $causas = @()
     if ($null -ne $d.PuntosInicio -and $null -ne $d.PuntosFin -and $d.PuntosFin - $d.PuntosInicio -ge 100MB) {
         $causas += 'los puntos de restauracion crecieron {0} (vuelve cuando se reemplazan)' -f (Format-Tamano ($d.PuntosFin - $d.PuntosInicio))
@@ -268,7 +304,8 @@ function Get-NotaEspacioBaja($d) {
     $actualizadas = @($d.AppsActualizadas).Where({ $_ }).Count
     if ($actualizadas) { $causas += "se actualizaron $actualizadas app(s)" }
     $causas += 'Windows Update pudo descargar archivos'
-    return 'Bajo porque ' + ($causas -join ', ') + '. No es basura de la limpieza'
+    $inicioNota = if ($menosQueLoLiberado) { 'Subio {0} menos de lo liberado porque ' -f (Format-Tamano $menosQueLoLiberado) } else { 'Bajo porque ' }
+    return $inicioNota + ($causas -join ', ') + '. No es basura de la limpieza'
 }
 
 function Write-TablaApps($titulo, $apps, $color, [switch]$ConMotivo) {
@@ -522,6 +559,9 @@ function Show-Resumen($d) {
 
     # --- Windows y seguridad ---
     Write-Seccion 'WINDOWS Y SEGURIDAD'
+    # Solo si se hizo la reparacion (paso 10)
+    $estadoSfc = Get-EstadoSfc $d
+    if ($estadoSfc) { Write-Estado $estadoSfc.Nivel 'Archivos de Windows' $estadoSfc.Texto }
     $wu = $salud.WindowsUpdate
     if (-not $wu -or $wu.Error) { Write-Estado 'NA' 'Windows Update' 'no se pudo consultar (ver log)' }
     else {
