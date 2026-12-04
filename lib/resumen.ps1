@@ -221,6 +221,44 @@ function Get-NotaPuntosLimite($d) {
     return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.InstantaneasPorLimite
 }
 
+# Estado de un disco fisico (Get-PhysicalDisk) con sus contadores (Get-StorageReliabilityCounter, $null sin
+# administrador): Nivel (OK/AVISO) y Texto. Se usa para el disco de C: y para los demas discos internos.
+function Get-EstadoDisco($disco, $f) {
+    $texto = "$($disco.HealthStatus)"
+    $nivel = if ($disco.HealthStatus -eq 'Healthy') { 'OK' } else { 'AVISO' }
+    if ($f -and $null -ne $f.Wear) {
+        $texto += " | vida usada $($f.Wear)%"
+        if ($f.Wear -ge 80) { $nivel = 'AVISO' }
+    }
+    if ($f -and $f.Temperature) {
+        $texto += " | $($f.Temperature) $([char]0xB0)C"
+        # Un SSD NVMe trabaja normalmente a 60-75 C con carga (y se mide justo despues del TRIM);
+        # empieza a protegerse cerca de 80 C. Con un umbral mas bajo habria avisos falsos.
+        if ($f.Temperature -ge 80) { $nivel = 'AVISO' }
+    }
+    if ($f -and $f.PowerOnHours) { $texto += ' | {0:N0} h de uso' -f $f.PowerOnHours }
+    # Errores de lectura que el disco no pudo corregir: la senal mas clara de que esta fallando
+    if ($f -and $f.ReadErrorsUncorrected -gt 0) {
+        $texto += " | $($f.ReadErrorsUncorrected) error(es) de lectura: haz copia de tus archivos"
+        $nivel = 'AVISO'
+    }
+    [pscustomobject]@{ Nivel = $nivel; Texto = $texto }
+}
+
+# Una unidad de otro disco (D:, E:...): espacio libre y si Windows la marco para revisar. Poco espacio es INFO y
+# no AVISO: un disco de datos lleno no afecta a Windows (en C: si, ahi el umbral es 15 % y es AVISO).
+function Get-EstadoVolumen($v) {
+    $porcentaje = if ($v.Tamano -gt 0) { 100 * $v.Libre / $v.Tamano } else { 0 }
+    $texto = '{0} libres de {1} ({2:N0} %)' -f (Format-Tamano $v.Libre), (Format-Tamano $v.Tamano), $porcentaje
+    $nivel = 'OK'
+    if ($porcentaje -lt 10) { $nivel = 'INFO'; $texto += ': queda poco espacio' }
+    if ($v.Salud -and $v.Salud -ne 'Healthy') {
+        $nivel = 'AVISO'
+        $texto += "; Windows la marco para revisar ($($v.Salud)): 'chkdsk $($v.Letra) /f' como administrador, con todo lo de $($v.Letra) cerrado"
+    }
+    [pscustomobject]@{ Nivel = $nivel; Texto = $texto }
+}
+
 function Get-NotaEspacioBaja($d) {
     if ($d.LibreFin - $d.LibreInicio -gt -100MB) { return $null }
     $causas = @()
@@ -374,26 +412,11 @@ function Show-Resumen($d) {
 
     # --- Salud del equipo (hardware) ---
     Write-Seccion 'SALUD DEL EQUIPO'
-    $textoDisco = "$($d.DiscoC.HealthStatus)"
-    $nivelDisco = if ($d.DiscoC.HealthStatus -eq 'Healthy') { 'OK' } else { 'AVISO' }
-    $f = $salud.Fiabilidad
-    if ($f -and $null -ne $f.Wear) {
-        $textoDisco += " | vida usada $($f.Wear)%"
-        if ($f.Wear -ge 80) { $nivelDisco = 'AVISO' }
-    }
-    if ($f -and $f.Temperature) {
-        $textoDisco += " | $($f.Temperature) $([char]0xB0)C"
-        # Un SSD NVMe trabaja normalmente a 60-75 C con carga (y se mide justo despues del TRIM);
-        # empieza a protegerse cerca de 80 C. Con un umbral mas bajo habria avisos falsos.
-        if ($f.Temperature -ge 80) { $nivelDisco = 'AVISO' }
-    }
-    if ($f -and $f.PowerOnHours) { $textoDisco += ' | {0:N0} h de uso' -f $f.PowerOnHours }
-    # Errores de lectura que el disco no pudo corregir: la senal mas clara de que esta fallando
-    if ($f -and $f.ReadErrorsUncorrected -gt 0) {
-        $textoDisco += " | $($f.ReadErrorsUncorrected) error(es) de lectura: haz copia de tus archivos"
-        $nivelDisco = 'AVISO'
-    }
-    Write-Estado $nivelDisco "Disco ($($d.DiscoC.MediaType))" $textoDisco
+    $estadoDisco = Get-EstadoDisco $d.DiscoC $salud.Fiabilidad
+    # Con un solo disco basta "Disco"; con varios, cada linea dice sus letras
+    $otrosDiscos = $salud.OtrosDiscos
+    $etiquetaC = if (@($otrosDiscos).Count -gt 0) { "Disco C: ($($d.DiscoC.MediaType))" } else { "Disco ($($d.DiscoC.MediaType))" }
+    Write-Estado $estadoDisco.Nivel $etiquetaC $estadoDisco.Texto
 
     # Revision en linea del sistema de archivos (Repair-Volume -Scan, solo administrador)
     if (-not $d.EsAdmin) { Write-Estado 'NA' 'Sistema de archivos' 'solo se revisa como administrador' }
@@ -422,6 +445,19 @@ function Show-Resumen($d) {
         $textoEspacio = '{0:N1} GB libres de {1:N0} GB ({2:N0} %)' -f ($d.LibreFin / 1GB), ($d.TamanoC / 1GB), $porcentaje
         if ($nivelEspacio -eq 'AVISO') { $textoEspacio += ': queda poco espacio' }
         Write-Estado $nivelEspacio 'Espacio en C:' $textoEspacio
+    }
+
+    # Los demas discos internos (paso 17, solo lectura: el script no limpia ni repara nada en ellos)
+    if ($null -eq $otrosDiscos) { Write-Estado 'NA' 'Otros discos' 'no se pudo leer la lista de discos' }
+    foreach ($o in @($otrosDiscos)) {
+        $letras = @($o.Volumenes | ForEach-Object { $_.Letra }) -join ' '
+        if (-not $letras) { $letras = "#$($o.Disco.DeviceId)" }
+        $estado = Get-EstadoDisco $o.Disco $o.Fiabilidad
+        Write-Estado $estado.Nivel "Disco $letras ($($o.Disco.MediaType))" $estado.Texto
+        foreach ($v in @($o.Volumenes)) {
+            $linea = Get-EstadoVolumen $v
+            Write-Estado $linea.Nivel "Espacio en $($v.Letra)" $linea.Texto
+        }
     }
 
     if ($salud.Bateria) {

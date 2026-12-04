@@ -29,7 +29,7 @@ Script para limpiar y mantener Windows. Se ejecuta con doble clic, muestra un lo
 
 ## Requisitos
 
-- Windows 10 u 11, instalado en C:.
+- Windows 10 u 11, instalado en C:. Con varios discos funciona igual: limpia C: y de los demas solo informa el estado y el espacio libre (paso 17).
 - Windows PowerShell 5.1 (viene con Windows) y permisos de administrador (se piden con la ventana de UAC). Son obligatorios: sin ellos el script no hace nada.
 - Lo demas es opcional: si un programa no esta (Chrome, Brave, Firefox, Teams, Discord, Slack, Docker, WSL, pip, npm, Yarn, pnpm, Go, Composer, uv, Bun, conda, NuGet, PM2, drivers NVIDIA/AMD), su parte simplemente no encuentra nada y se sigue. Si `winget` no esta instalado, el paso 16 lo avisa en rojo.
 - Pensado para Windows en espanol o ingles. En otros idiomas funciona igual, pero el estado de WinRE puede aparecer como "N/D".
@@ -156,7 +156,7 @@ Se responde con `S`/`si` o `N`/`no` (mayusculas o minusculas). **Enter sin escri
 
 ### Revision
 
-17. **Revision de salud del equipo** (solo lectura, no cambia nada): consulta Windows Update (las actualizaciones pendientes y opcionales, la ultima instalada y las que fallaron; no instala nada). Esa busqueda tarda 30-60 s y se hace en segundo plano desde que termina el paso 10, mientras corren los pasos 11 a 16; empieza despues del 10 porque el paso 3 detiene el servicio de Windows Update y los pasos 9 y 10 trabajan con los componentes de Windows. Si esa consulta fallo, se repite aqui. Ademas busca dispositivos con problemas (Administrador de dispositivos), lee del registro de rendimiento de Windows cuanto tardan los arranques y que los retraso, el plan de energia, las apps que se cerraron solas, el resultado de la ultima prueba de memoria y el tamano del archivo de hibernacion, revisa el sistema de archivos de C: sin reiniciar (`Repair-Volume -Scan`; Windows corrige en el momento los errores menores que puede, como hace por su cuenta) y junta el resto de los datos de salud del resumen. El detalle (titulos de las actualizaciones, etc.) queda en el log
+17. **Revision de salud del equipo** (solo lectura, no cambia nada): consulta Windows Update (las actualizaciones pendientes y opcionales, la ultima instalada y las que fallaron; no instala nada). Esa busqueda tarda 30-60 s y se hace en segundo plano desde que termina el paso 10, mientras corren los pasos 11 a 16; empieza despues del 10 porque el paso 3 detiene el servicio de Windows Update y los pasos 9 y 10 trabajan con los componentes de Windows. Si esa consulta fallo, se repite aqui. Ademas busca dispositivos con problemas (Administrador de dispositivos), lee del registro de rendimiento de Windows cuanto tardan los arranques y que los retraso, el plan de energia, las apps que se cerraron solas, el resultado de la ultima prueba de memoria y el tamano del archivo de hibernacion, revisa el sistema de archivos de C: sin reiniciar (`Repair-Volume -Scan`; Windows corrige en el momento los errores menores que puede, como hace por su cuenta), lee el estado y el espacio de los demas discos internos si los hay (D:, E:...; sin tocar nada en ellos) y junta el resto de los datos de salud del resumen. El detalle (titulos de las actualizaciones, etc.) queda en el log
 
 ### Resumen final
 
@@ -170,6 +170,7 @@ Se muestra en pantalla antes de cerrar, queda en el log y se envia por correo. E
   - Hibernacion (`hiberfil.sys`, solo si existe): su tamano. Si pasa del 30 % de la RAM, sugiere `powercfg /h /type reduced` (lo reduce a la mitad y mantiene el Inicio rapido; el script no lo cambia)
 - **Salud del equipo** (hardware):
   - Disco: estado, vida usada, temperatura y horas de uso del SSD. Aviso si la vida usada llega al 80 %, la temperatura a 80 C (un SSD NVMe trabaja normalmente a 60-75 C con carga, y se mide justo despues del TRIM) o si hay errores de lectura que el disco no pudo corregir (la senal mas clara de que esta fallando)
+  - Otros discos (solo si el equipo tiene mas de uno): la misma linea para cada disco interno (USB, tarjetas y discos virtuales no cuentan), con sus letras, y el espacio libre de cada unidad. Poco espacio (menos del 10 %) sale como informacion, no como aviso: un disco de datos lleno no afecta a Windows. Aviso si Windows marco la unidad para revisar (se repara con `chkdsk D: /f`, cambiando la letra, sin reiniciar). El script no limpia ni repara nada en esos discos: la limpieza, el TRIM y la revision del sistema de archivos son solo de C:. Con dos o mas discos, la linea del disco del sistema pasa a decir "Disco C:"
   - Sistema de archivos: resultado de la revision del paso 17. Si Windows ya corrigio los errores en linea, sale OK. Si queda un error menor (por ejemplo, una entrada de indice de una carpeta), sale como informacion. Si necesita una revision completa, sale como aviso. En los dos casos se repara a mano: el log deja los pasos y estan en "Reparar el disco" (Recomendaciones de uso)
   - TRIM del SSD: solo aparece si el TRIM del paso 14 fallo, como aviso y con el motivo. Si es por una reparacion pendiente del disco, vuelve a funcionar al repararlo ("Reparar el disco")
   - Espacio en C: GB libres y porcentaje (aviso por debajo del 15 %, cuando Windows y sus actualizaciones empiezan a tener problemas)
@@ -300,6 +301,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-04** - Equipos con mas de un disco: la seccion Salud del equipo del resumen (y del correo) muestra tambien el estado, la vida usada, la temperatura y el espacio libre de los demas discos internos. Solo lectura: la limpieza sigue siendo de C:.
 - **2026-12-04** - La duracion del resumen ya coincide con la del log: con 10,5 minutos el resumen decia "10 min" y el log "11 min", porque el calculo perdia los decimales.
 - **2026-12-03** - Paso 13: si algo vuelve a encender WSL despues de apagarlo, se apaga de nuevo antes de compactar, y si un disco da "en uso" se reintenta una vez. Ese dia la maquina virtual de WSL arranco 4 s despues del apagado y el disco de Ubuntu (35 GB) quedo sin compactar. En el resumen, las apps de "Se actualizan solas" ya no repiten "se actualiza sola" en el motivo.
 - **2026-12-03** - En las tablas de versiones del resumen en pantalla (aplicaciones y paquetes de WSL), la version anterior larga se recorta por el principio: antes salia `3.0.2-0ubun... -> 3.0.2-0ubuntu1.31` y no se veia de que version venia; ahora `...0ubuntu1.30 -> 3.0.2-0ubuntu1.31`. El correo ya mostraba las versiones completas.

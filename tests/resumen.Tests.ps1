@@ -157,3 +157,43 @@ Describe 'Write-Lista' {
         $script:resumenHtml.ToString() | Should Match $largo
     }
 }
+
+Describe 'Get-EstadoDisco' {
+    It 'sano y sin contadores: OK con el estado' {
+        $r = Get-EstadoDisco ([pscustomobject]@{ HealthStatus = 'Healthy' }) $null
+        $r.Nivel | Should Be 'OK'
+        $r.Texto | Should Be 'Healthy'
+    }
+
+    It 'avisa con errores de lectura sin corregir' {
+        $f = [pscustomobject]@{ Wear = 5; Temperature = 40; PowerOnHours = 1000; ReadErrorsUncorrected = 3 }
+        $r = Get-EstadoDisco ([pscustomobject]@{ HealthStatus = 'Healthy' }) $f
+        $r.Nivel | Should Be 'AVISO'
+        $r.Texto | Should Match 'vida usada 5%'
+        $r.Texto | Should Match '3 error'
+    }
+
+    It 'avisa si Windows no lo ve sano' {
+        (Get-EstadoDisco ([pscustomobject]@{ HealthStatus = 'Warning' }) $null).Nivel | Should Be 'AVISO'
+    }
+}
+
+Describe 'Get-EstadoVolumen' {
+    It 'con espacio y sano: OK' {
+        $r = Get-EstadoVolumen ([pscustomobject]@{ Letra = 'D:'; Libre = 500GB; Tamano = 1000GB; Salud = 'Healthy' })
+        $r.Nivel | Should Be 'OK'
+        $r.Texto | Should Match '50 %'
+    }
+
+    It 'poco espacio solo informa (es un disco de datos)' {
+        $r = Get-EstadoVolumen ([pscustomobject]@{ Letra = 'D:'; Libre = 50GB; Tamano = 1000GB; Salud = 'Healthy' })
+        $r.Nivel | Should Be 'INFO'
+        $r.Texto | Should Match 'poco espacio'
+    }
+
+    It 'marcada para revisar: AVISO con el comando de su letra' {
+        $r = Get-EstadoVolumen ([pscustomobject]@{ Letra = 'E:'; Libre = 500GB; Tamano = 1000GB; Salud = 'Warning' })
+        $r.Nivel | Should Be 'AVISO'
+        $r.Texto | Should Match 'chkdsk E: /f'
+    }
+}

@@ -332,6 +332,35 @@ function Get-EstadoRespaldo($esAdmin) {
 # Datos de salud del equipo. Lo que requiere administrador queda en $null si no lo es.
 # Deja el detalle en el log (lo que no cabe en el resumen: titulos de actualizaciones, etc.)
 # $wu: resultado de Get-EstadoWindowsUpdate ya consultado en segundo plano; sin el, se consulta aqui.
+# Discos fisicos internos que no son el de C:. Fuera los USB y tarjetas (se conectan y desconectan) y los
+# discos virtuales conectados (un .vhdx de WSL, Docker o Hyper-V): no son hardware del equipo.
+function Select-OtrosDiscos($discos, $numeroSistema) {
+    $externos = 'USB', 'SD', 'MMC', 'File Backed Virtual', 'Virtual'
+    return , @($discos | Where-Object { $_ -and "$($_.DeviceId)" -ne "$numeroSistema" -and "$($_.BusType)" -notin $externos } |
+        Sort-Object { [int]"$($_.DeviceId)" })
+}
+
+# Los demas discos internos (D:, E:...), solo lectura: estado, contadores (admin) y espacio de sus unidades.
+# $null si no se pudo leer la lista de discos; lista vacia si C: es el unico.
+function Get-OtrosDiscos($discoC, $esAdmin) {
+    $todos = @(Get-PhysicalDisk -ErrorAction SilentlyContinue -ErrorVariable errDiscos)
+    if ($errDiscos -or -not $discoC) { Log "  no se pudo leer la lista de discos" DarkYellow; return $null }
+    $resultado = foreach ($disco in (Select-OtrosDiscos $todos $discoC.DeviceId)) {
+        $volumenes = @(Get-Partition -DiskNumber ([int]"$($disco.DeviceId)") -ErrorAction SilentlyContinue |
+            Where-Object { $_.DriveLetter } | ForEach-Object {
+                $v = $_ | Get-Volume -ErrorAction SilentlyContinue
+                if ($v -and $v.Size -gt 0) {
+                    [pscustomobject]@{ Letra = "$($_.DriveLetter):"; Libre = [double]$v.SizeRemaining; Tamano = [double]$v.Size; Salud = "$($v.HealthStatus)" }
+                }
+            })
+        $fiabilidad = if ($esAdmin) { $disco | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue }
+        Log ("  otro disco: {0} ({1}, {2}, {3}), {4}" -f $disco.FriendlyName, $disco.MediaType, $disco.BusType, (Format-Tamano $disco.Size), $disco.HealthStatus) DarkGray
+        foreach ($v in $volumenes) { Log ("    {0} {1} libres de {2}, {3}" -f $v.Letra, (Format-Tamano $v.Libre), (Format-Tamano $v.Tamano), $v.Salud) DarkGray }
+        [pscustomobject]@{ Disco = $disco; Fiabilidad = $fiabilidad; Volumenes = $volumenes }
+    }
+    return , @($resultado)
+}
+
 function Get-SaludEquipo($discoC, $esAdmin, $wu = $null) {
     # Bateria (solo portatiles): capacidad actual frente a la de fabrica, segun el informe de Windows
     $bateria = $null
@@ -445,6 +474,7 @@ function Get-SaludEquipo($discoC, $esAdmin, $wu = $null) {
     [pscustomobject]@{
         Bateria           = $bateria
         Fiabilidad        = if ($esAdmin) { $discoC | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue } else { $null }
+        OtrosDiscos       = Get-OtrosDiscos $discoC $esAdmin
         SistemaArchivos   = $sistemaArchivos
         WinRE             = $winre
         Version           = $version

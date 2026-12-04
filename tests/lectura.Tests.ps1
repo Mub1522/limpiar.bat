@@ -466,3 +466,26 @@ Describe 'Select-InstantaneasPorLimite (paso 15)' {
         Select-InstantaneasPorLimite @([pscustomobject]@{ Id = 33; Properties = @() }) 'C:' | Should Be 0
     }
 }
+
+Describe 'Select-OtrosDiscos (paso 17)' {
+    $disco = { param($id, $bus) [pscustomobject]@{ DeviceId = "$id"; BusType = $bus } }
+
+    It 'deja los discos internos que no son el de C:, en orden' {
+        $discos = @((& $disco 2 'SATA'), (& $disco 0 'NVMe'), (& $disco 1 'SATA'))
+        $r = Select-OtrosDiscos $discos '0'
+        $r.Count | Should Be 2
+        $r[0].DeviceId | Should Be '1'
+        $r[1].DeviceId | Should Be '2'
+    }
+
+    It 'quita los USB, tarjetas y discos virtuales conectados' {
+        $discos = @((& $disco 0 'NVMe'), (& $disco 1 'USB'), (& $disco 2 'File Backed Virtual'), (& $disco 3 'SD'))
+        (Select-OtrosDiscos $discos '0').Count | Should Be 0
+    }
+
+    It 'con un solo disco devuelve una lista vacia, no $null' {
+        $r = Select-OtrosDiscos @((& $disco 0 'NVMe')) '0'
+        $null -eq $r | Should Be $false
+        $r.Count | Should Be 0
+    }
+}
