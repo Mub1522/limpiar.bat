@@ -300,6 +300,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-04** - La duracion del resumen ya coincide con la del log: con 10,5 minutos el resumen decia "10 min" y el log "11 min", porque el calculo perdia los decimales.
 - **2026-12-03** - Paso 13: si algo vuelve a encender WSL despues de apagarlo, se apaga de nuevo antes de compactar, y si un disco da "en uso" se reintenta una vez. Ese dia la maquina virtual de WSL arranco 4 s despues del apagado y el disco de Ubuntu (35 GB) quedo sin compactar. En el resumen, las apps de "Se actualizan solas" ya no repiten "se actualiza sola" en el motivo.
 - **2026-12-03** - En las tablas de versiones del resumen en pantalla (aplicaciones y paquetes de WSL), la version anterior larga se recorta por el principio: antes salia `3.0.2-0ubun... -> 3.0.2-0ubuntu1.31` y no se veia de que version venia; ahora `...0ubuntu1.30 -> 3.0.2-0ubuntu1.31`. El correo ya mostraba las versiones completas.
 - **2026-12-01** - Si un repositorio de `apt` no responde en WSL (paso 12), el resumen lo dice: ese dia un PPA no respondio, `apt` espero 3,5 minutos y siguio con su lista vieja, y solo quedaba un aviso en ingles en el log. El resumen ya no muestra lineas sin cambio en el espacio (`Limpieza de Docker 0.00 MB`, `0.09 GB -> 0.09 GB`).

@@ -218,7 +218,7 @@ También van ahí las listas `$navegadores`, `$appsChat` y `$appsAutoactualizabl
 ### 6.1 Windows PowerShell 5.1
 
 - Los `.ps1` deben ser **solo ASCII** (sin tildes ni ñ): el UTF-8 sin BOM se lee como ANSI y se desfigura. Lo que no es ASCII en pantalla (líneas de recuadro, `°`) se genera con `[char]0x....`. Los `.md` sí pueden llevar tildes.
-- `[math]::Max([double]0, ...)`: `Max(0, x)` usa la versión de Int32 y falla con valores de más de 2 GB.
+- `[math]::Max([double]0, ...)`: `Max(0, x)` usa la versión de Int32 y falla con valores de más de 2 GB. Con un `x` decimal, además lo redondea a entero (al par): el 04/12/2026, 10,5 min salían "10 min" en el resumen y "11 min" en el log. Con un `[long]` no pasa (usa la de Int64).
 - La salida de winget es UTF-8: poner `[Console]::OutputEncoding` en UTF8 mientras se captura. La de sfc es UTF-16 (`Invoke-Herramienta -Unicode`).
 - Un `PSCustomObject` suelto no tiene `.Count` en PS 5.1: envolver en `@(...)`.
 - **Una lista vacía devuelta por una función llega como `$null`.** Si `$null` significa "no se pudo leer", devolver con `return , @(...)` y, al pasarla de una función a otra, `return , (Funcion ...)` (no `@(Funcion ...)`, que la mete dentro de otra lista). El 27/11/2026, sin eso, "Dispositivos" salía "no se pudo leer" en un equipo sin problemas; la prueba de `Select-DispositivosConProblema` lo cubre.
