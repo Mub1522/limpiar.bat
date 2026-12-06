@@ -579,6 +579,14 @@ function Get-Columna($linea, $desde, $hasta) {
     return $linea.Substring($desde, $largo).Trim()
 }
 
+# Si winget instalo la app pero la version nueva recien se aplica al volver a abrirla. Por eso winget la
+# sigue listando con la version vieja. Caso real del 05/12/2026: ChatGPT, "Successfully installed. Restart
+# the application to complete the upgrade.", y el resumen decia que winget no compara bien sus versiones.
+# Tambien el texto en espanol de winget ("Reinicie la aplicacion..."), con '.' en lugar de la tilde.
+function Test-WingetPideReabrir($lineas) {
+    return [bool](@($lineas) -match 'Restart the application|Reinici\w* la aplicaci.n')
+}
+
 # Resultado de un "winget upgrade" que fallo, en palabras: el texto de winget a veces es solo la ruta del
 # log del instalador (con el nombre de usuario), que no explica nada y no debe ir al correo. Los codigos
 # salen de "winget error <codigo>". Tipo 'NoAplica': winget nunca la va a poder actualizar (no es un fallo).
@@ -1777,6 +1785,11 @@ if ($seActualizo) {
         $instalada = ($codigo -in 0, -1978334967) -or [bool]($salida -match 'Successfully installed')
         if ($instalada) {
             Log "    OK: $resultado" Green
+            if (Test-WingetPideReabrir $salida) {
+                $motivo = 'se termina de actualizar al volver a abrirla'
+                Log "    $($app.Nombre) $motivo (hasta entonces winget la sigue listando)" DarkGray
+                $app = $app | Add-Member -NotePropertyName Motivo -NotePropertyValue $motivo -PassThru -Force
+            }
             $appsActualizadas += $app
         } else {
             # El texto original de winget queda en el log; al resumen va el motivo en palabras
@@ -1799,7 +1812,10 @@ $appsPendientes = if ($seActualizo) {
 # (Google Play Games, 27/11/2026: paso de 26.11.x a 159.x y winget no compara bien las dos numeraciones).
 # No es un fallo que se pueda resolver: va con las que winget no puede actualizar, no con las fallidas.
 if ($seActualizo) {
-    $sinEfecto = @($appsActualizadas | Where-Object { $_.Id -in $appsPendientes.Id })
+    # Las que esperan a que se vuelva a abrir (Motivo) siguen como actualizadas y no van a pendientes
+    $esperanReabrir = @($appsActualizadas | Where-Object { $_.Motivo })
+    $appsPendientes = @($appsPendientes | Where-Object { $_.Id -notin $esperanReabrir.Id })
+    $sinEfecto = @($appsActualizadas | Where-Object { -not $_.Motivo -and $_.Id -in $appsPendientes.Id })
     if ($sinEfecto) {
         $motivo = 'winget la instala pero la sigue listando (no compara bien sus versiones): se puede ignorar'
         foreach ($app in $sinEfecto) { Log "  $($app.Nombre): $motivo" DarkYellow }

@@ -222,7 +222,12 @@ function Get-TextoPuntos($d) {
 function Get-NotaPuntosLimite($d) {
     # Corto para que entre en el recuadro de la consola (Out-Resumen no parte las lineas)
     if ($d.InstantaneasPorLimite -gt 0) {
-        return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.InstantaneasPorLimite
+        if ($d.PuntosQuitadosPorWindows -gt 0) {
+            return 'Windows borro {0} punto(s) viejo(s) por su limite de espacio' -f $d.PuntosQuitadosPorWindows
+        }
+        # El evento no dice que fuera un punto: el 05/12/2026 la lista de puntos no cambio (borro una instantanea
+        # que no era punto, mientras el paso 13 compactaba un disco virtual) y el resumen decia "punto viejo"
+        return 'Windows borro {0} instantanea(s) por su limite; los puntos siguen' -f $d.InstantaneasPorLimite
     }
     # Sin evento volsnap 33, pero faltan puntos que habia al empezar (el paso 15 lo mira antes de borrar):
     # el 04/12/2026, en otro equipo, bajaron de 2,70 a 0,98 GB y el resumen no decia por que
@@ -668,7 +673,7 @@ function Show-Resumen($d) {
         # No decir "todo al dia" si en realidad no se pudo consultar
         Write-Nota "No se pudo consultar winget: $($d.EstadoWinget). No se sabe si hay actualizaciones" Red
     } elseif ($d.SeActualizo) {
-        Write-TablaApps 'Actualizadas' $d.AppsActualizadas Green
+        Write-TablaApps 'Actualizadas' $d.AppsActualizadas Green -ConMotivo
         Write-TablaApps 'No se pudieron actualizar' $d.AppsFallidas Red -ConMotivo
         Write-TablaApps 'Siguen pendientes' $d.AppsPendientes Yellow
         Write-TablaApps 'Se actualizan solas' $d.AppsOmitidas DarkGray -ConMotivo

@@ -4,6 +4,17 @@
 
 . (Join-Path $PSScriptRoot 'cargar.ps1')
 
+Describe 'Test-WingetPideReabrir (paso 16)' {
+    It 'reconoce que la version nueva se aplica al volver a abrir la app (caso del 05/12/2026)' {
+        Test-WingetPideReabrir @('Starting package install...', 'Successfully installed. Restart the application to complete the upgrade.') | Should Be $true
+        Test-WingetPideReabrir 'Se instalo correctamente. Reinicie la aplicacion para completar la actualizacion.' | Should Be $true
+    }
+    It 'una instalacion normal no espera nada' {
+        Test-WingetPideReabrir @('Successfully installed') | Should Be $false
+        Test-WingetPideReabrir $null | Should Be $false
+    }
+}
+
 Describe 'ConvertFrom-ResultadoWinget (paso 16)' {
     It 'cambia la ruta del log del instalador por un motivo en palabras (sin el nombre de usuario)' {
         $r = ConvertFrom-ResultadoWinget -1978335226 'El registro del instalador esta disponible en: C:\Users\alguien\AppData\Local\x.log'

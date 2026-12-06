@@ -164,8 +164,13 @@ Describe 'Format-Ancho' {
 }
 
 Describe 'Get-NotaPuntosLimite' {
-    It 'explica que lo borro Windows (caso del 28/11/2026)' {
-        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 1 } | Should Match '^Windows borro 1 punto'
+    It 'explica que Windows borro un punto si falta en la lista (caso del 28/11/2026)' {
+        Get-NotaPuntosLimite @{ InstantaneasPorLimite = 1; PuntosQuitadosPorWindows = 1 } | Should Match '^Windows borro 1 punto'
+    }
+    It 'si la lista de puntos no cambio, dice instantanea y no punto (caso del 05/12/2026)' {
+        $nota = Get-NotaPuntosLimite @{ InstantaneasPorLimite = 1; PuntosQuitadosPorWindows = 0 }
+        $nota | Should Match '^Windows borro 1 instantanea.*los puntos siguen'
+        $nota | Should Not Match 'punto\(s\) viejo'
     }
     It 'nada si no hubo, o si no se pudo leer' {
         Get-NotaPuntosLimite @{ InstantaneasPorLimite = 0 } | Should BeNullOrEmpty
