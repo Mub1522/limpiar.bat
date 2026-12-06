@@ -310,7 +310,10 @@ function Get-NotaEspacioBaja($d) {
     if ($actualizadas) { $causas += "se actualizaron $actualizadas app(s)" }
     $causas += 'Windows Update pudo descargar archivos'
     $inicioNota = if ($menosQueLoLiberado) { 'Subio {0} menos de lo liberado porque ' -f (Format-Tamano $menosQueLoLiberado) } else { 'Bajo porque ' }
-    return $inicioNota + ($causas -join ', ') + '. No es basura de la limpieza'
+    # "A, B y C": la ultima causa va con "y" (el 06/12/2026 salia "crecieron 1,12 GB (...), Windows Update pudo...")
+    $textoCausas = $causas[-1]
+    if ($causas.Count -gt 1) { $textoCausas = ($causas[0..($causas.Count - 2)] -join ', ') + ' y ' + $causas[-1] }
+    return $inicioNota + $textoCausas + '. No es basura de la limpieza'
 }
 
 function Write-TablaApps($titulo, $apps, $color, [switch]$ConMotivo) {

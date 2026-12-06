@@ -105,12 +105,18 @@ Describe 'Get-NotaEspacioBaja' {
             AppsActualizadas = @(1..13 | ForEach-Object { [pscustomobject]@{ Nombre = "app$_" } }) }
         $nota | Should Match 'puntos de restauracion crecieron 3[.,]00 GB'
         $nota | Should Match 'se actualizaron 13 app'
+        $nota | Should Match '\), se actualizaron 13 app\(s\) y Windows Update pudo'
+    }
+    It 'une la ultima causa con "y" (caso del 06/12/2026)' {
+        $nota = Get-NotaEspacioBaja @{ LibreInicio = 152.1GB; LibreFin = 154.4GB; Total = 4775; PuntosInicio = 11.37GB; PuntosFin = 12.49GB; AppsActualizadas = @() }
+        $nota | Should Match '\(vuelve cuando se reemplazan\) y Windows Update pudo descargar archivos\. No es basura'
+        $nota | Should Not Match ', Windows Update'
     }
     It 'sin la medida de los puntos (sin permisos) no los nombra' {
         $nota = Get-NotaEspacioBaja @{ LibreInicio = 52GB; LibreFin = 46GB; PuntosInicio = $null; PuntosFin = $null; AppsActualizadas = @() }
         $nota | Should Not Match 'puntos'
         $nota | Should Not Match 'actualizaron'
-        $nota | Should Match 'Windows Update'
+        $nota | Should Match '^Bajo porque Windows Update pudo descargar archivos\.'
     }
     It 'explica si subio 1 GB o mas por debajo de lo liberado (caso del 04/12/2026)' {
         # 8,13 GB liberados (en MB), los puntos bajaron 1,72 GB y C: solo subio 5,5 GB
