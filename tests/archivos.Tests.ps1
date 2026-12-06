@@ -130,6 +130,12 @@ Describe 'Format-Tamano' {
         Format-Tamano 1000MB | Should Match '^0[.,]98 GB$'
         Format-Tamano 3.1GB | Should Match '^3[.,]10 GB$'
     }
+    It '-Detalle (log): MB con 2 decimales en la cultura del equipo, GB desde 1000 MB (caso del 06/12/2026)' {
+        $sep = [Globalization.CultureInfo]::CurrentCulture.NumberFormat.NumberDecimalSeparator
+        Format-Tamano (69.93 * 1MB) -Detalle | Should Be "69${sep}93 MB"
+        Format-Tamano 0 -Detalle | Should Be "0${sep}00 MB"
+        Format-Tamano (1452.39 * 1MB) -Detalle | Should Be "1${sep}42 GB"
+    }
 }
 
 Describe 'Get-ExtensionesObsoletas (paso 4)' {

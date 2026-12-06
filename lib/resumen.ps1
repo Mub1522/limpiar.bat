@@ -26,9 +26,12 @@ $script:fuenteHtml = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif
 
 # --- Piezas basicas ---
 
-# Tamano legible: en GB desde 1000 MB, porque "1.010 MB" se confunde con 1 MB por el separador de miles
-function Format-Tamano($bytes) {
+# Tamano legible: en GB desde 1000 MB, porque "1.010 MB" se confunde con 1 MB por el separador de miles.
+# -Detalle (para el log): MB con 2 decimales. Siempre en la cultura del equipo: el 06/12/2026 el log
+# mezclaba "69.93 MB" (texto interpolado, cultura invariante) con "86,29 MB" (-f, cultura es-CO)
+function Format-Tamano($bytes, [switch]$Detalle) {
     if ($bytes -ge 1000MB) { return '{0:N2} GB' -f ($bytes / 1GB) }
+    if ($Detalle) { return '{0:N2} MB' -f ($bytes / 1MB) }
     return '{0:N0} MB' -f ($bytes / 1MB)
 }
 

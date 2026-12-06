@@ -155,7 +155,7 @@ Estas cosas se rechazaron a propósito. **No se agregan aunque parezcan útiles*
 | Función | Para qué |
 |---|---|
 | `Log` | `Write-Host` con hora. |
-| `Format-Tamano` | Tamaño legible, en GB desde 1000 MB. Está en `lib\resumen.ps1` (se carga antes), porque también la usa el resumen. |
+| `Format-Tamano` | Tamaño legible, en GB desde 1000 MB; con `-Detalle` (para el log), MB con 2 decimales. Está en `lib\resumen.ps1` (se carga antes), porque también la usa el resumen. |
 | `Start-Paso`, `Stop-Paso` | Anuncian cada paso y guardan cuánto tardó (P3, ver 6.4). |
 | `Get-ContenidoRecursivo` | Todo lo que hay dentro de una carpeta, sin entrar en enlaces; `-Profundidad` = `-Depth`. Reemplaza a `Get-ChildItem -Recurse` (ver 6.1). |
 | `Get-FolderSize`, `Test-Reciente` | Tamaño de una carpeta; si algo dentro se modificó después de una fecha. |
@@ -241,7 +241,7 @@ También van ahí las listas `$navegadores`, `$appsChat` y `$appsAutoactualizabl
 
 ### 6.3 Medición del espacio
 
-- Tamaños con `Format-Tamano` (GB desde 1000 MB): con el separador de miles de es-CO, "1.010 MB" se lee como 1 MB.
+- Tamaños con `Format-Tamano` (GB desde 1000 MB): con el separador de miles de es-CO, "1.010 MB" se lee como 1 MB. En el log, `Format-Tamano -Detalle`. **Nunca interpolar un número en el texto** (`"$liberado MB"`): PowerShell usa la cultura invariante y sale `69.93`, mientras `-f` usa la del equipo y sale `86,29`. El 06/12/2026 el log mezclaba los dos formatos.
 - **Por el espacio libre del disco**, cuando el tamaño de los archivos no refleja lo real: Delivery Optimization (paso 8; el tamaño aparente es mucho mayor que lo que ocupa), Liberador de espacio y DISM (paso 9).
 - **Por lo que achicó el archivo** en la compactación (paso 13): `wsl --shutdown` hace que Windows borre `swap.vhdx` de `%TEMP%` segundos después, y el espacio libre lo contaba de más (~1,2 GB el 2026-11-17).
 - **Docker** (paso 11): lo que libera queda dentro de `docker_data.vhdx` y solo vuelve a Windows al compactar. Se muestra aparte y **no** se suma a `$total` (la compactación ya lo cuenta). Lo mismo con `apt-get clean` en WSL (paso 12). Por eso los pasos 11 y 12 van antes del 13.

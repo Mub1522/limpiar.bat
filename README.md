@@ -302,6 +302,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-06** - Log: todos los tamanos usan el mismo formato, el del idioma del equipo ("69,93 MB" en espanol) y en GB desde 1000 MB ("1,42 GB" en lugar de "1452.39 MB"). Antes los pasos 1-10 escribian "69.93 MB" y los pasos 11-13 escribian "86,29 MB".
 - **2026-12-06** - Resumen: la nota que explica por que el espacio libre bajo (o subio menos de lo liberado) une la ultima causa con "y" ("los puntos crecieron 1,12 GB (...) y Windows Update pudo descargar archivos"). Antes las separaba solo con comas.
 - **2026-12-05** - Revision del log de este equipo:
   - Paso 16: una app que winget instala pero que se termina de actualizar al volver a abrirla (ese dia, ChatGPT) sale en "Actualizadas" con esa nota. Antes salia en "Winget no las puede actualizar", con un motivo que no correspondia.

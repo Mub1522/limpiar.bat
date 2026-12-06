@@ -165,7 +165,7 @@ function Clear-Folder($path, $HorasMinimas = 0) {
     # Max(0): si un programa escribe en la carpeta mientras tanto, no mostrar negativos
     $liberado = [math]::Round([math]::Max([double]0, $antes - (Get-FolderSize $path)) / 1MB, 2)
     $textoRecientes = if ($HorasMinimas -gt 0) { ", $recientes conservados por ser de las ultimas $HorasMinimas h" } else { '' }
-    Log "  $borrados borrados, $omitidos omitidos$textoRecientes, $liberado MB liberados" Green
+    Log "  $borrados borrados, $omitidos omitidos$textoRecientes, $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
     return $liberado
 }
 
@@ -377,7 +377,7 @@ function Invoke-LimpiezaComando($texto, $carpeta, $exe, $argumentos, [switch]$Po
     if ($LASTEXITCODE -ne 0) { Log "  $exe termino con codigo $LASTEXITCODE" DarkYellow }
     $diferencia = if ($PorEspacioLibre) { (Get-PSDrive $unidad).Free - $antes } else { $antes - (Get-FolderSize $carpeta) }
     $liberado = [math]::Round([math]::Max([double]0, $diferencia) / 1MB, 2)
-    Log "  $liberado MB liberados" Green
+    Log "  $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
     return $liberado
 }
 
@@ -433,7 +433,7 @@ function Invoke-LiberadorEspacio($categorias, $minutosMaximo = 20) {
     Remove-PerfilLiberador | Out-Null
     # Se mide por el espacio libre del disco (el Liberador no informa cuanto borra)
     $liberado = [math]::Round([math]::Max([double]0, (Get-PSDrive C).Free - $libreAntes) / 1MB, 2)
-    Log "  $liberado MB liberados (medido por el espacio libre del disco)" Green
+    Log "  $(Format-Tamano ($liberado * 1MB) -Detalle) liberados (medido por el espacio libre del disco)" Green
     return $liberado
 }
 
@@ -504,7 +504,7 @@ function Update-PaquetesWsl($distro) {
     $cacheAntes = Get-CacheApt $distro
     Invoke-Wsl $distro @('apt-get', 'clean') | Out-Null
     $r.CacheBytes = [math]::Max([double]0, $cacheAntes - (Get-CacheApt $distro))
-    Log ("    cache de apt: {0:N2} MB borrados (apt-get clean)" -f ($r.CacheBytes / 1MB)) DarkGray
+    Log ("    cache de apt: {0} borrados (apt-get clean)" -f (Format-Tamano $r.CacheBytes -Detalle)) DarkGray
     return $r
 }
 
@@ -844,7 +844,7 @@ function Remove-ElementosPapelera($elementos) {
         $borrados++
     }
     $mb = [math]::Round($liberado / 1MB, 2)
-    Log "  papelera: $borrados borrados, $omitidos omitidos, $mb MB liberados" Green
+    Log "  papelera: $borrados borrados, $omitidos omitidos, $(Format-Tamano $liberado -Detalle) liberados" Green
     return $mb
 }
 
@@ -1210,7 +1210,7 @@ if ($extensionesViejas -and -not (Get-Process 'Code' -ErrorAction SilentlyContin
     }
     $despues = [double](($extensionesViejas | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-FolderSize $_ } | Measure-Object -Sum).Sum)
     $liberado = [math]::Round([math]::Max([double]0, $antes - $despues) / 1MB, 2)
-    Log "  extensiones viejas de VS Code: $liberado MB liberados" Green
+    Log "  extensiones viejas de VS Code: $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
     $total += $liberado
 } elseif ($extensionesViejas) {
     Log "  extensiones viejas de VS Code conservadas: VS Code esta abierto (las borra el mismo al reiniciarse)" DarkGray
@@ -1313,7 +1313,7 @@ if ($borrarPlaywright) {
         else { Log "  borrado: $($n.Nombre) (navegador de Playwright sin usar)" DarkGray; $liberado += $n.Bytes }
     }
     $liberado = [math]::Round($liberado / 1MB, 2)
-    Log "  Playwright: $liberado MB liberados" Green
+    Log "  Playwright: $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
     $total += $liberado
 } elseif ($navegadoresPlaywright) {
     Log "  navegadores de Playwright sin usar conservados ($(Format-Tamano $bytesPlaywright))" DarkGray
@@ -1351,7 +1351,7 @@ if ($borrarLogsPm2) {
             ForEach-Object { Log "  $($_.Trim())" DarkGray }
         if ($LASTEXITCODE -ne 0) { Log "  pm2 flush termino con codigo $LASTEXITCODE" DarkYellow }
         $liberado = [math]::Round([math]::Max([double]0, $antes - (Get-FolderSize $carpetaLogsPm2)) / 1MB, 2)
-        Log "  $liberado MB liberados" Green
+        Log "  $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
         $total += $liberado
     }
 } elseif ($bytesLogsPm2 -gt 0) {
@@ -1407,7 +1407,7 @@ try {
     # Si falla, solo la primera linea del error (lo demas es la ubicacion y la categoria del error)
     if ($LASTEXITCODE -ne 0) { throw ("$(@($salidaDO | Where-Object { $_ -is [Management.Automation.ErrorRecord] })[0])".Trim()) }
     $liberado = [math]::Round([math]::Max([double]0, (Get-PSDrive C).Free - $libreAntes) / 1MB, 2)
-    Log "  $liberado MB liberados (medido por el espacio libre del disco)" Green
+    Log "  $(Format-Tamano ($liberado * 1MB) -Detalle) liberados (medido por el espacio libre del disco)" Green
     $total += $liberado
 } catch {
     Log "  no se pudo vaciar: $($_.Exception.Message)" DarkYellow
@@ -1447,7 +1447,7 @@ if ($hacerDism) {
     if ($codigo -eq 0) {
         # DISM no informa cuanto borra: se mide por el espacio libre del disco
         $liberado = [math]::Round([math]::Max([double]0, (Get-PSDrive C).Free - $libreAntes) / 1MB, 2)
-        Log "  DISM terminado: $liberado MB liberados" Green
+        Log "  DISM terminado: $(Format-Tamano ($liberado * 1MB) -Detalle) liberados" Green
         $total += $liberado
     } else {
         Log "  DISM termino con error (codigo $codigo)" Red
@@ -1529,7 +1529,7 @@ if (-not $dockerInstalado) {
         if ($lineaTotal) {
             $bytes = ConvertFrom-TamanoDocker $lineaTotal
             $dockerLiberado += $bytes
-            Log ("  {0}: {1:N2} MB" -f $l.Texto, ($bytes / 1MB))
+            Log ("  {0}: {1}" -f $l.Texto, (Format-Tamano $bytes -Detalle))
         } else {
             Log "  $($l.Texto): nada que borrar"
         }
@@ -1540,7 +1540,7 @@ if (-not $dockerInstalado) {
         foreach ($img in $imagenesDockerSinUso) {
             $salida = & docker rmi $img.Nombre 2>&1
             if ($LASTEXITCODE -eq 0) {
-                Log ("  imagen borrada: {0} ({1:N2} MB)" -f $img.Nombre, ($img.Bytes / 1MB))
+                Log ("  imagen borrada: {0} ({1})" -f $img.Nombre, (Format-Tamano $img.Bytes -Detalle))
                 $imagenesDockerBorradas += $img
             } else {
                 # Por ejemplo, si se empezo a usar despues de la pregunta
@@ -1553,7 +1553,7 @@ if (-not $dockerInstalado) {
         Log "  imagenes sin usar conservadas: $listaImagenes" DarkGray
     }
 
-    Log ("  Docker: {0:N2} MB liberados dentro de su disco virtual" -f ($dockerLiberado / 1MB)) Green
+    Log ("  Docker: {0} liberados dentro de su disco virtual" -f (Format-Tamano $dockerLiberado -Detalle)) Green
     if (-not $hacerCompactar -and $dockerLiberado -gt 0) {
         Log "  (para que ese espacio vuelva a Windows hay que compactar los discos virtuales: paso 13)" DarkGray
     }
@@ -1638,7 +1638,7 @@ if ($hacerCompactar) {
         $liberado = [math]::Round([math]::Max([double]0, $antes - $despues) / 1MB, 2)
         $compactados += [pscustomobject]@{ Nombre = $v.Nombre; Antes = $antes; Despues = $despues; Ok = ($codigo -eq 0) }
         if ($codigo -eq 0) {
-            Log ("  {0}: {1:N2} GB -> {2:N2} GB, {3} MB liberados" -f $v.Nombre, ($antes / 1GB), ($despues / 1GB), $liberado) Green
+            Log ("  {0}: {1:N2} GB -> {2:N2} GB, {3} liberados" -f $v.Nombre, ($antes / 1GB), ($despues / 1GB), (Format-Tamano ($liberado * 1MB) -Detalle)) Green
             $total += $liberado
         } else {
             Log "  no se pudo compactar $($v.Nombre) tampoco al reintentar (codigo $codigo): $($r.Error)" Red
