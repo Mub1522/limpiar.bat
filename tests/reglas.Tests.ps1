@@ -96,10 +96,10 @@ Describe 'Un clic en la ventana no detiene la limpieza (edicion rapida, CLAUDE.m
     $principal = [IO.File]::ReadAllText((Join-Path $script:raizProyecto 'limpiar.ps1'))
     $posicion = { param($patron) [regex]::Match($principal, $patron).Index }
 
-    It 'la apaga despues de las preguntas y antes del paso 1' {
-        $apaga = & $posicion '(?m)^\$modoConsola = Disable-EdicionRapida'
-        ($apaga -gt (& $posicion 'Read-SiNo \$preguntas')) | Should Be $true
-        ($apaga -lt (& $posicion '(?m)^Start-Paso 1 ')) | Should Be $true
+    It 'la apaga antes del recuadro de inicio (un clic mientras se reunen las preguntas tambien la detenia)' {
+        $apaga = [regex]::Match($principal, '(?m)^\$modoConsola = Disable-EdicionRapida')
+        $apaga.Success | Should Be $true
+        ($apaga.Index -lt (& $posicion "(?m)^Write-CajaConsola 'LIMPIEZA DE WINDOWS'")) | Should Be $true
     }
     It 'la devuelve despues del log y antes de esperar el Enter' {
         $devuelve = & $posicion '(?m)^Restore-ModoConsola \$modoConsola'

@@ -93,7 +93,7 @@ Mientras corre, el paso 9 usa un perfil temporal del Liberador de espacio de Win
 3. Responde las preguntas del inicio.
 4. Espera a que aparezca el resumen y presiona **Enter** para cerrar. Ninguna otra tecla cierra la ventana, y las teclas presionadas durante la ejecucion se descartan.
 
-Despues de las preguntas, la seleccion con el mouse queda desactivada hasta el final. En la consola de Windows, un clic en la ventana la pone en modo "Seleccionar" y detiene la limpieza hasta presionar Enter o Esc. Al terminar se vuelve a activar, para poder copiar el resumen.
+Desde que se abre la ventana, la seleccion con el mouse queda desactivada hasta el final. En la consola de Windows, un clic en la ventana la pone en modo "Seleccionar" y detiene la limpieza hasta presionar Enter o Esc. Al terminar se vuelve a activar, para poder copiar el resumen.
 
 ## Preguntas (todas al inicio)
 
@@ -302,6 +302,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-07** - Un clic en la ventana mientras el script revisa el equipo para las preguntas ya no la deja parada con solo el recuadro a la vista: la seleccion con el mouse se desactiva desde el inicio, no despues de las preguntas. Ademas, el inicio avisa que esa revision puede tardar un poco.
 - **2026-12-06** - Log: todos los tamanos usan el mismo formato, el del idioma del equipo ("69,93 MB" en espanol) y en GB desde 1000 MB ("1,42 GB" en lugar de "1452.39 MB"). Antes los pasos 1-10 escribian "69.93 MB" y los pasos 11-13 escribian "86,29 MB".
 - **2026-12-06** - Resumen: la nota que explica por que el espacio libre bajo (o subio menos de lo liberado) une la ultima causa con "y" ("los puntos crecieron 1,12 GB (...) y Windows Update pudo descargar archivos"). Antes las separaba solo con comas.
 - **2026-12-05** - Revision del log de este equipo:
