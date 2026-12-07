@@ -1933,7 +1933,7 @@ try {
     } elseif ($configCorreo.activo -eq $false) {
         Log "Correo: desactivado en correo.json" DarkGray
     } else {
-        $liberadoTexto = if ($total -ge 1024) { '{0:N1} GB' -f ($total / 1024) } else { '{0:N0} MB' -f $total }
+        $liberadoTexto = Format-Tamano ($total * 1MB)
         $asunto = "Limpieza $env:COMPUTERNAME - $(Get-Date -Format 'dd/MM/yyyy HH:mm') - $liberadoTexto liberados"
         if ($avisosResumen -gt 0) { $asunto += " - $avisosResumen aviso(s)" }
         $pie = "Enviado por limpiar.ps1 desde $env:COMPUTERNAME. Log completo en $logFile"
