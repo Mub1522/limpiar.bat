@@ -74,6 +74,11 @@ function Restore-ModoConsola($modo) {
     try { [void][Limpieza.Consola]::SetConsoleMode([Limpieza.Consola]::GetStdHandle(-10), [uint32]$modo) } catch { }
 }
 
+# Se apaga lo antes posible, no despues de las preguntas: mientras se reunen los datos de las preguntas
+# (WSL, Docker, papelera...) un clic dejaba la ventana parada en "Seleccionar" con solo el recuadro a
+# la vista, sin decir por que (07/12/2026). Read-Host funciona igual sin la edicion rapida.
+$modoConsola = Disable-EdicionRapida
+
 # Espera un trabajo en segundo plano (Start-Job) hasta $segundos y lo quita. Devuelve Ok, Resultado
 # (lo que devolvio el trabajo) y Error. Si no termina a tiempo se detiene (nada externo traba la
 # ejecucion para siempre); quien lo llama repite la consulta en primer plano si falla.
@@ -917,6 +922,13 @@ $appsChat = @(
 # ======================================================================
 Write-CajaConsola 'LIMPIEZA DE WINDOWS'
 Write-Host "  $env:COMPUTERNAME - $(Get-Date -Format 'dd/MM/yyyy HH:mm') - como administrador" -ForegroundColor DarkGray
+if ($null -ne $modoConsola) {
+    Log "Seleccion con el mouse desactivada hasta el final (un clic en la ventana ya no detiene la limpieza)" DarkGray
+} else {
+    Log "No se pudo desactivar la seleccion con el mouse: no hagas clic en la ventana; si su titulo dice 'Seleccionar', presiona Esc" DarkYellow
+}
+# Mientras se reunen los datos de las preguntas la ventana no muestra nada mas: se avisa que va a tardar
+Log "Revisando el equipo para las preguntas (WSL, Docker, papelera...); puede tardar un poco" DarkGray
 
 # Datos que necesitan las preguntas
 $discosVirtuales = @(Get-DiscosVirtuales)
@@ -1087,13 +1099,6 @@ $borrarPlaywright     = [bool]$respuestas['playwright']
 
 Write-SeccionConsola 'LIMPIEZA EN CURSO'
 Log "Todo listo: puedes dejar la ventana y volver cuando aparezca el resumen." Cyan
-# Desde aqui nadie escribe en la ventana: un clic ya no puede detener la limpieza (ver Disable-EdicionRapida)
-$modoConsola = Disable-EdicionRapida
-if ($null -ne $modoConsola) {
-    Log "Seleccion con el mouse desactivada hasta el final (un clic en la ventana ya no detiene la limpieza)" DarkGray
-} else {
-    Log "No se pudo desactivar la seleccion con el mouse: no hagas clic en la ventana; si su titulo dice 'Seleccionar', presiona Esc" DarkYellow
-}
 # Si una ejecucion anterior se corto en medio del Liberador de espacio (paso 9), su perfil temporal quedo puesto
 $marcasViejas = @(Remove-PerfilLiberador)
 if ($marcasViejas) {
@@ -1928,7 +1933,7 @@ try {
     } elseif ($configCorreo.activo -eq $false) {
         Log "Correo: desactivado en correo.json" DarkGray
     } else {
-        $liberadoTexto = if ($total -ge 1024) { '{0:N1} GB' -f ($total / 1024) } else { '{0:N0} MB' -f $total }
+        $liberadoTexto = Format-Tamano ($total * 1MB)
         $asunto = "Limpieza $env:COMPUTERNAME - $(Get-Date -Format 'dd/MM/yyyy HH:mm') - $liberadoTexto liberados"
         if ($avisosResumen -gt 0) { $asunto += " - $avisosResumen aviso(s)" }
         $pie = "Enviado por limpiar.ps1 desde $env:COMPUTERNAME. Log completo en $logFile"

@@ -63,6 +63,13 @@ Describe 'Lo que el script no hace (CLAUDE.md 2.2)' {
     }
 }
 
+Describe 'Tamanos con Format-Tamano (CLAUDE.md 6.3)' {
+    It 'solo Format-Tamano arma un texto en MB (en GB desde 1000 MB)' {
+        # Las dos de Format-Tamano: con un formato a mano, el 07/12/2026 salia "2,008.64 MB" en el resumen
+        @([regex]::Matches($codigo, '\{\d:N\d\} MB')).Count | Should Be 2
+    }
+}
+
 Describe 'La guarda detecta lo que tiene que detectar' {
     It 'encuentra un comando prohibido en el codigo aunque este armado como lista' {
         $ruta = "TestDrive:\prueba.ps1"
@@ -96,10 +103,10 @@ Describe 'Un clic en la ventana no detiene la limpieza (edicion rapida, CLAUDE.m
     $principal = [IO.File]::ReadAllText((Join-Path $script:raizProyecto 'limpiar.ps1'))
     $posicion = { param($patron) [regex]::Match($principal, $patron).Index }
 
-    It 'la apaga despues de las preguntas y antes del paso 1' {
-        $apaga = & $posicion '(?m)^\$modoConsola = Disable-EdicionRapida'
-        ($apaga -gt (& $posicion 'Read-SiNo \$preguntas')) | Should Be $true
-        ($apaga -lt (& $posicion '(?m)^Start-Paso 1 ')) | Should Be $true
+    It 'la apaga antes del recuadro de inicio (un clic mientras se reunen las preguntas tambien la detenia)' {
+        $apaga = [regex]::Match($principal, '(?m)^\$modoConsola = Disable-EdicionRapida')
+        $apaga.Success | Should Be $true
+        ($apaga.Index -lt (& $posicion "(?m)^Write-CajaConsola 'LIMPIEZA DE WINDOWS'")) | Should Be $true
     }
     It 'la devuelve despues del log y antes de esperar el Enter' {
         $devuelve = & $posicion '(?m)^Restore-ModoConsola \$modoConsola'

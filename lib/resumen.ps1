@@ -364,7 +364,7 @@ function Show-Resumen($d) {
     $delta = ($d.LibreFin - $d.LibreInicio) / 1GB
     $signo = if ($delta -ge 0) { '+' } else { '' }
     # En GB desde 1000 MB: con separador de miles "15.823,82 MB" se lee como 15 MB
-    $liberadoTexto = if ($d.Total -ge 1000) { '{0:N2} GB' -f ($d.Total / 1024) } else { '{0:N0} MB' -f $d.Total }
+    $liberadoTexto = Format-Tamano ($d.Total * 1MB)
     Write-Dato 'Liberado por la limpieza' $liberadoTexto Green
     Write-Dato 'Espacio libre en C:' ('{0:N1} -> {1:N1} GB ({2}{3:N1} GB)' -f ($d.LibreInicio / 1GB), ($d.LibreFin / 1GB), $signo, $delta)
     $textoPuntos = Get-TextoPuntos $d
@@ -392,7 +392,7 @@ function Show-Resumen($d) {
     # Comparacion con la limpieza anterior (historial.csv)
     if ($d.Anterior) {
         $a = $d.Anterior
-        $liberadoAntes = if ($a.LiberadoMB -ge 1024) { '{0:N2} GB' -f ($a.LiberadoMB / 1024) } else { '{0:N0} MB' -f $a.LiberadoMB }
+        $liberadoAntes = Format-Tamano ($a.LiberadoMB * 1MB)
         Write-Dato 'Limpieza anterior' ('{0} ({1:dd/MM HH:mm}), libero {2}' -f (Format-Hace $a.Fecha), $a.Fecha, $liberadoAntes) White
         # Cuanto se lleno el disco entre esa limpieza y esta (antes de limpiar hoy)
         $lleno = $a.LibreFinGB - ($d.LibreInicio / 1GB)
@@ -418,10 +418,11 @@ function Show-Resumen($d) {
         }
     }
     # Docker: lo que libera queda dentro de su disco virtual; vuelve a Windows al compactar.
+    # Con Format-Tamano: el 07/12/2026 salia "2,008.64 MB" (en es-CO, "2.008,64 MB" se lee como 2 MB)
     # Las lineas sin cambio ("0.00 MB", "0.09 GB -> 0.09 GB") no aportan: el detalle queda en el log
     if ($d.DockerInstalado -and $d.EsAdmin) {
         if ($d.DockerActivo) {
-            if (Test-CambioVisible $d.DockerLiberado) { Write-Dato 'Limpieza de Docker' ('{0:N2} MB' -f ($d.DockerLiberado / 1MB)) Green }
+            if (Test-CambioVisible $d.DockerLiberado) { Write-Dato 'Limpieza de Docker' (Format-Tamano $d.DockerLiberado) Green }
             if ($d.DockerImagenes) { Write-Nota ('Imagenes de Docker borradas: ' + (@($d.DockerImagenes).Nombre -join ', ')) }
         } else {
             Write-Dato 'Limpieza de Docker' 'no estaba en marcha' DarkGray
@@ -430,7 +431,7 @@ function Show-Resumen($d) {
     # apt-get clean en WSL (paso 12): tambien queda dentro del disco virtual de cada distro
     if ($d.ActualizacionesWsl) {
         $cacheApt = (@($d.ActualizacionesWsl) | Measure-Object CacheBytes -Sum).Sum
-        if (Test-CambioVisible $cacheApt) { Write-Dato 'Cache de apt en WSL' ('{0:N2} MB' -f ($cacheApt / 1MB)) Green }
+        if (Test-CambioVisible $cacheApt) { Write-Dato 'Cache de apt en WSL' (Format-Tamano $cacheApt) Green }
     }
     foreach ($c in $d.Compactados) {
         if (-not $c.Ok) { Write-Dato "Disco virtual $($c.Nombre)" 'no se pudo compactar (ver log)' Red }

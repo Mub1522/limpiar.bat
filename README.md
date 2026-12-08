@@ -93,7 +93,7 @@ Mientras corre, el paso 9 usa un perfil temporal del Liberador de espacio de Win
 3. Responde las preguntas del inicio.
 4. Espera a que aparezca el resumen y presiona **Enter** para cerrar. Ninguna otra tecla cierra la ventana, y las teclas presionadas durante la ejecucion se descartan.
 
-Despues de las preguntas, la seleccion con el mouse queda desactivada hasta el final. En la consola de Windows, un clic en la ventana la pone en modo "Seleccionar" y detiene la limpieza hasta presionar Enter o Esc. Al terminar se vuelve a activar, para poder copiar el resumen.
+Desde que se abre la ventana, la seleccion con el mouse queda desactivada hasta el final. En la consola de Windows, un clic en la ventana la pone en modo "Seleccionar" y detiene la limpieza hasta presionar Enter o Esc. Al terminar se vuelve a activar, para poder copiar el resumen.
 
 ## Preguntas (todas al inicio)
 
@@ -199,7 +199,7 @@ Se muestra en pantalla antes de cerrar, queda en el log y se envia por correo. E
 
 ## Correo con el resumen
 
-Al terminar, el resumen se envia usando [Resend](https://resend.com). Tiene el mismo contenido que la pantalla, pero con diseno de correo en negro con rojo neon: una tarjeta por seccion, etiquetas de color (OK / AVISO / N/D) y nombres completos de las apps. Se adapta al ancho del celular (maximo 600 px en el computador). El asunto incluye el equipo, la fecha, lo liberado y la cantidad de avisos, por ejemplo: `Limpieza MI-PC - 08/10/2026 22:56 - 1.2 GB liberados - 1 aviso(s)`.
+Al terminar, el resumen se envia usando [Resend](https://resend.com). Tiene el mismo contenido que la pantalla, pero con diseno de correo en negro con rojo neon: una tarjeta por seccion, etiquetas de color (OK / AVISO / N/D) y nombres completos de las apps. Se adapta al ancho del celular (maximo 600 px en el computador). El asunto incluye el equipo, la fecha, lo liberado y la cantidad de avisos, por ejemplo: `Limpieza MI-PC - 08/10/2026 22:56 - 1.24 GB liberados - 1 aviso(s)`.
 
 Es opcional. Para activarlo, crea una cuenta en Resend, copia `correo.ejemplo.json` como `correo.json` (en la misma carpeta que `limpiar.bat`) y pon tu API key y tu correo:
 
@@ -302,6 +302,8 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-07** - Resumen y asunto del correo: todos los tamanos pasan a GB desde 1000 MB. El resumen decia "Limpieza de Docker 2,008.64 MB" en lugar de "1.96 GB", y lo mismo podia pasar con la cache de apt, la limpieza anterior y el asunto del correo.
+- **2026-12-07** - Un clic en la ventana mientras el script revisa el equipo para las preguntas ya no la deja parada con solo el recuadro a la vista: la seleccion con el mouse se desactiva desde el inicio, no despues de las preguntas. Ademas, el inicio avisa que esa revision puede tardar un poco.
 - **2026-12-06** - Log: todos los tamanos usan el mismo formato, el del idioma del equipo ("69,93 MB" en espanol) y en GB desde 1000 MB ("1,42 GB" en lugar de "1452.39 MB"). Antes los pasos 1-10 escribian "69.93 MB" y los pasos 11-13 escribian "86,29 MB".
 - **2026-12-06** - Resumen: la nota que explica por que el espacio libre bajo (o subio menos de lo liberado) une la ultima causa con "y" ("los puntos crecieron 1,12 GB (...) y Windows Update pudo descargar archivos"). Antes las separaba solo con comas.
 - **2026-12-05** - Revision del log de este equipo:
