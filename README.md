@@ -302,6 +302,7 @@ Termina con codigo 1 si algo falla. Para que se ejecute solo antes de cada commi
 
 ## Historial de cambios
 
+- **2026-12-09** - Resumen: si los puntos de restauracion bajaron, la nota del espacio dice "subio X menos de lo esperado (lo liberado mas lo que bajaron los puntos)". Antes decia "menos de lo liberado", y ese dia se contradecia con los numeros de arriba: 4,22 GB liberados y C: subio 5,0 GB.
 - **2026-12-07** - Resumen y asunto del correo: todos los tamanos pasan a GB desde 1000 MB. El resumen decia "Limpieza de Docker 2,008.64 MB" en lugar de "1.96 GB", y lo mismo podia pasar con la cache de apt, la limpieza anterior y el asunto del correo.
 - **2026-12-07** - Un clic en la ventana mientras el script revisa el equipo para las preguntas ya no la deja parada con solo el recuadro a la vista: la seleccion con el mouse se desactiva desde el inicio, no despues de las preguntas. Ademas, el inicio avisa que esa revision puede tardar un poco.
 - **2026-12-06** - Log: todos los tamanos usan el mismo formato, el del idioma del equipo ("69,93 MB" en espanol) y en GB desde 1000 MB ("1,42 GB" en lugar de "1452.39 MB"). Antes los pasos 1-10 escribian "69.93 MB" y los pasos 11-13 escribian "86,29 MB".

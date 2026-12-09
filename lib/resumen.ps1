@@ -297,10 +297,12 @@ function Get-EstadoVolumen($v) {
 function Get-NotaEspacioBaja($d) {
     $cambio = $d.LibreFin - $d.LibreInicio
     $menosQueLoLiberado = $null
+    $conPuntos = $false
     if ($cambio -gt -100MB) {
         $esperado = [double]$d.Total * 1MB
         if ($null -ne $d.PuntosInicio -and $null -ne $d.PuntosFin -and $d.PuntosInicio -gt $d.PuntosFin) {
             $esperado += $d.PuntosInicio - $d.PuntosFin
+            $conPuntos = $true
         }
         if ($esperado - $cambio -lt 1GB) { return $null }
         $menosQueLoLiberado = $esperado - $cambio
@@ -312,7 +314,10 @@ function Get-NotaEspacioBaja($d) {
     $actualizadas = @($d.AppsActualizadas).Where({ $_ }).Count
     if ($actualizadas) { $causas += "se actualizaron $actualizadas app(s)" }
     $causas += 'Windows Update pudo descargar archivos'
-    $inicioNota = if ($menosQueLoLiberado) { 'Subio {0} menos de lo liberado porque ' -f (Format-Tamano $menosQueLoLiberado) } else { 'Bajo porque ' }
+    # Si los puntos bajaron, se compara con lo liberado mas esa baja, y la nota lo dice: el 09/12/2026 decia
+    # "subio 1,96 GB menos de lo liberado" con 4,22 GB liberados y C: +5,0 GB (los puntos bajaron 2,76 GB).
+    $referencia = if ($conPuntos) { 'de lo esperado (lo liberado mas lo que bajaron los puntos)' } else { 'de lo liberado' }
+    $inicioNota = if ($menosQueLoLiberado) { 'Subio {0} menos {1} porque ' -f (Format-Tamano $menosQueLoLiberado), $referencia } else { 'Bajo porque ' }
     # "A, B y C": la ultima causa va con "y" (el 06/12/2026 salia "crecieron 1,12 GB (...), Windows Update pudo...")
     $textoCausas = $causas[-1]
     if ($causas.Count -gt 1) { $textoCausas = ($causas[0..($causas.Count - 2)] -join ', ') + ' y ' + $causas[-1] }
