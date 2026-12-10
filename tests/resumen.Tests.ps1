@@ -122,8 +122,19 @@ Describe 'Get-NotaEspacioBaja' {
         # 8,13 GB liberados (en MB), los puntos bajaron 1,72 GB y C: solo subio 5,5 GB
         $nota = Get-NotaEspacioBaja @{ LibreInicio = 21.3GB; LibreFin = 26.8GB; Total = 8325; PuntosInicio = 2.70GB; PuntosFin = 0.98GB
             AppsActualizadas = @(1..16 | ForEach-Object { [pscustomobject]@{ Nombre = "app$_" } }) }
-        $nota | Should Match '^Subio 4[.,]3\d GB menos de lo liberado'
+        $nota | Should Match '^Subio 4[.,]3\d GB menos de lo esperado \(lo liberado mas lo que bajaron los puntos\) porque'
         $nota | Should Match 'se actualizaron 16 app'
+    }
+    It 'si los puntos bajaron, no dice "menos de lo liberado" cuando subio mas que lo liberado (caso del 09/12/2026)' {
+        # 4,22 GB liberados, los puntos bajaron 2,76 GB y C: subio 5,0 GB
+        $nota = Get-NotaEspacioBaja @{ LibreInicio = 195.4GB; LibreFin = 200.4GB; Total = 4322; PuntosInicio = 6.32GB; PuntosFin = 3.56GB
+            AppsActualizadas = @(1..3 | ForEach-Object { [pscustomobject]@{ Nombre = "app$_" } }) }
+        $nota | Should Match '^Subio 1[.,]9\d GB menos de lo esperado \(lo liberado mas lo que bajaron los puntos\)'
+        $nota | Should Not Match 'menos de lo liberado'
+    }
+    It 'si los puntos no bajaron, compara solo con lo liberado' {
+        $nota = Get-NotaEspacioBaja @{ LibreInicio = 20GB; LibreFin = 24GB; Total = 6000; PuntosInicio = 1GB; PuntosFin = 1GB; AppsActualizadas = @() }
+        $nota | Should Match '^Subio 1[.,]\d\d GB menos de lo liberado porque'
     }
     It 'no dice nada si subio casi lo liberado' {
         Get-NotaEspacioBaja @{ LibreInicio = 20GB; LibreFin = 27.5GB; Total = 8000; PuntosInicio = 1GB; PuntosFin = 1GB } | Should BeNullOrEmpty
